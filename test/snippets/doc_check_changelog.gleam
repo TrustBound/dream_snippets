@@ -4,9 +4,10 @@
 
 import dream_snippets/check.{
   type Report, CheckContext, GitHubRepository, Project, Version,
+  validate_changelog,
 }
-import dream_snippets/git
-import simplifile
+import dream_snippets/git.{GitNotFound}
+import simplifile.{read}
 
 pub fn check_my_changelog() -> Report {
   let project =
@@ -24,13 +25,11 @@ pub fn check_my_changelog() -> Report {
     CheckContext(
       project:,
       checked_from_version: Version(1, 0, 0, []),
-      read_source: simplifile.read,
-      tag_exists: fn(_tag) { Error(git.GitNotFound) },
-      diff_from_tag: fn(_tag, _path) { Error(git.GitNotFound) },
-      diff_between_tags: fn(_old_tag, _new_tag, _path) {
-        Error(git.GitNotFound)
-      },
-      file_at_tag: fn(_tag, _path) { Error(git.GitNotFound) },
+      read_source: read,
+      tag_exists: fn(_tag) { Error(GitNotFound) },
+      diff_from_tag: fn(_tag, _path) { Error(GitNotFound) },
+      diff_between_tags: fn(_old_tag, _new_tag, _path) { Error(GitNotFound) },
+      file_at_tag: fn(_tag, _path) { Error(GitNotFound) },
     )
   let changelog =
     "# Changelog\n\n## [Unreleased]\n\n```gleam\nnew_code()\n```\n\n"
@@ -38,5 +37,5 @@ pub fn check_my_changelog() -> Report {
   // Returns Report(..empty_report(), blocks_checked: 1, problems: [
   //   Problem(file: "CHANGELOG.md", line: 5, reason: MissingBadgeHeading),
   // ])
-  check.check_changelog("CHANGELOG.md", changelog, context)
+  validate_changelog("CHANGELOG.md", changelog, context)
 }

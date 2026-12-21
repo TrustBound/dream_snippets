@@ -120,7 +120,11 @@ checked_from_version = \"1.0.0\"
 
 - 433 tests run, 0 failed, 100.0% line coverage (1333 of 1333 lines), in about 6.2 seconds by the test runner (`make test`, Apple M1 Max, OTP 29, Gleam 1.19.2, load average about 13 from other work)
 
-## Installing
+## Upgrading
+
+### Migration Guide
+
+This is the first release. No earlier version needs migration.
 
 Add the package as a dev dependency:
 

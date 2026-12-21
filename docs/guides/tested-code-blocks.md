@@ -107,12 +107,12 @@ Use a full GitHub address, not a relative path. HexDocs and Hex show your docs w
 
 A snippet often needs more than the docs want to show: imports, a helper, a second function. End the link with a GitHub line range, and the block shows only those lines. Here's a snippet with two functions, and the block shows lines 13 to 16, the second function with its doc comment:
 
-### Tell whether a guide has an anchor <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_tested_code_blocks_anchor.gleam#L13-L16"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Tell whether a guide has an anchor <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_tested_code_blocks_anchor.gleam#L13-L16"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 /// Tells whether a guide has a heading with the anchor.
 pub fn has_anchor(guide: String, anchor: String) -> Bool {
-  list.contains(check.heading_anchors(guide), anchor)
+  contains(get_heading_anchors(guide), anchor)
 }
 ```
 
@@ -124,10 +124,10 @@ A line range ties the block to line numbers, so a new import at the top of the s
 
 Doc comments in `src/` are docs too, and HexDocs shows them on the first page a reader opens. The check reads each run of `///` or `////` lines as a Markdown document, so an example there needs the same heading and badge, inside the comment. Here's a function whose doc comment shows a tested example:
 
-### A doc comment with a tested example <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_tested_code_blocks_doc_comment.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### A doc comment with a tested example <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_tested_code_blocks_doc_comment.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import gleam/string
+import gleam/string.{capitalise}
 
 /// Builds a greeting for a name.
 ///
@@ -144,13 +144,13 @@ import gleam/string
 /// }
 /// ```
 pub fn greeting(name: String) -> String {
-  "Hello, " <> string.capitalise(name) <> "!"
+  "Hello, " <> capitalise(name) <> "!"
 }
 ```
 
 And here's the snippet file the badge links to. The check removes the `/// ` prefix from each line before it compares, so the block in the comment is the same as this file without its module comment:
 
-### The example that the doc comment shows <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_tested_code_blocks_greet_lucy.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The example that the doc comment shows <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_tested_code_blocks_greet_lucy.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 import snippets/guide_tested_code_blocks_doc_comment as greeting
@@ -202,20 +202,20 @@ The anchor is the one GitHub makes for the heading:
 
 So a guide heading with a badge keeps the space before the badge, and its anchor ends with a hyphen: `### Greet a user <a ...>` gets `greet-a-user-`. A heading with two badges, each after a space, gets two hyphens. When two headings get the same anchor, the second one gets `-1` at the end, and the third one gets `-2`.
 
-If you'd rather not count hyphens, ask the check. `check.heading_anchors` gives the anchors of a document in order, with the same rules, and the snippet from [Step 2](#step-2-show-part-of-a-file-with-a-line-range) wraps it:
+If you'd rather not count hyphens, ask the check. `check.get_heading_anchors` gives the anchors of a document in order, with the same rules, and the snippet from [Step 2](#step-2-show-part-of-a-file-with-a-line-range) wraps it:
 
-### List the anchors of a guide <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_tested_code_blocks_anchor.gleam#L8-L11"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### List the anchors of a guide <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_tested_code_blocks_anchor.gleam#L8-L11"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 /// The anchors of the headings of a guide, as GitHub makes them.
 pub fn guide_anchors(guide: String) -> List(String) {
-  check.heading_anchors(guide)
+  get_heading_anchors(guide)
 }
 ```
 
 For a guide with the headings `# Greeting users`, `## What's New`, ``### The `greeting` function``, `### Greet a user` with one badge, `### Greet a user` with two badges, and `## Usage` two times, it returns:
 
-### The anchors of the example guide <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_tested_code_blocks_anchors.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The anchors of the example guide <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_tested_code_blocks_anchors.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 ["greeting-users", "whats-new", "the-greeting-function", "greet-a-user-", "greet-a-user--", "usage", "usage-1"]
@@ -223,7 +223,7 @@ For a guide with the headings `# Greeting users`, `## What's New`, ``### The `gr
 
 Leave out the last hyphen and the check names the anchor it couldn't find:
 
-### The message of an anchor without the last hyphen <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_tested_code_blocks_anchor_missing.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of an anchor without the last hyphen <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_tested_code_blocks_anchor_missing.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 README.md:3: the guide badge links to the anchor #greet-a-user, but docs/guides/getting-started.md has no heading with that anchor
@@ -234,7 +234,7 @@ README.md:3: the guide badge links to the anchor #greet-a-user, but docs/guides/
 
 A block of a config file, a Dockerfile, SQL or YAML is a file block. It's a copy of a real file that the tests or CI use, such as the Dockerfile that CI builds, a migration that the tests apply, or the `gleam.toml` of a tested example project. It takes the same heading and badge as a Gleam snippet, and the same line ranges. Here's the `gleam.toml` of the example project of the guides, which the tests of the guides read:
 
-### The gleam.toml of the example project <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/fixtures/my_app/gleam.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The gleam.toml of the example project <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/fixtures/my_app/gleam.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```toml
 name = "my_app"
@@ -244,7 +244,7 @@ repository = { type = "github", user = "me", repo = "my_app" }
 
 The check compares the block with the file byte for byte, as it does for a Gleam block. The file must be one of the `tested_files` paths of the project, or under one of them. The default `["test", ".github"]` holds the files of the tests and the workflows of CI. This package also lists the scripts that CI runs, its `Makefile` and its own `gleam.toml`, which every build reads:
 
-### The settings of this package <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/gleam.toml#L30-L32"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The settings of this package <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/gleam.toml#L31-L33"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```toml
 [tools.dream_snippets]
@@ -256,7 +256,7 @@ tested_files = ["test", ".github", "scripts", "Makefile", "gleam.toml"]
 
 A `bash`, `sh`, `shell` or `console` block is a command block. Put the command in a script that CI or a test runs, and link the block to its line. This package keeps the commands that CI runs in `scripts/check.sh`, so the command that runs the check is line 10 of that script:
 
-### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```sh
 gleam run -m dream_snippets
@@ -268,21 +268,19 @@ When the script changes, the block no longer matches, and the check tells you. A
 
 A `text` block is an output block: what a program prints or returns. Put the output in a file, such as `test/outputs/<name>.txt`, and have a test compare the file with the real output. Then link the block to the file. The anchors of [Step 4](#work-out-the-anchor) are in `test/outputs/guide_tested_code_blocks_anchors.txt`, and this helper compares them with the real anchors:
 
-### Compare the real output with the output file <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_tested_code_blocks_output.gleam#L10-L18"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Compare the real output with the output file <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_tested_code_blocks_output.gleam#L10-L16"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 /// Tells whether the output file holds the anchors of the guide, as
 /// `string.inspect` writes them, with a line break at the end.
 pub fn anchors_match_output_file(guide: String) -> Bool {
-  let real =
-    string.inspect(guide_tested_code_blocks_anchor.guide_anchors(guide))
-  let shown =
-    simplifile.read("test/outputs/guide_tested_code_blocks_anchors.txt")
+  let real = inspect(guide_anchors(guide))
+  let shown = read("test/outputs/guide_tested_code_blocks_anchors.txt")
   shown == Ok(real <> "\n")
 }
 ```
 
-The test of this guide asserts that it returns `True` for the example guide, and `False` for another one. So the output block can't drift: a change of `heading_anchors` fails the test, and a change of the file fails the check. The output blocks of all the guides of this package work this way, and their tests compare the output of the check with a file in `test/outputs/`.
+The test of this guide asserts that it returns `True` for the example guide, and `False` for another one. So the output block can't drift: a change of `get_heading_anchors` fails the test, and a change of the file fails the check. The output blocks of all the guides of this package work this way, and their tests compare the output of the check with a file in `test/outputs/`.
 
 ## Step 8: Show packages to add
 
@@ -298,7 +296,7 @@ A `toml` block whose lines are each `[dependencies]`, `[dev-dependencies]` or `<
 
 ```toml
 [dev-dependencies]
-dream_snippets = ">= 1.0.0 and < 2.0.0"
+dream_snippets = ">= 2.0.0 and < 3.0.0"
 ```
 
 After the next version bump, a guide must show the new release, and the check tells you. The release notes of `1.0.0` keep `1.0.0`. This proves the upgrade and install blocks of the [release notes template](https://github.com/TrustBound/dream_snippets/blob/main/docs/guides/release-notes-template.md) with no file. A block with another line, another package or a version in a `gleam add` line needs a file instead.
@@ -326,7 +324,7 @@ An illustration must not hold Gleam code, because nothing would prove it. A line
 
 An illustration in `docs/guides/usage.md` that holds `import my_app/greeting` on line 4 fails:
 
-### The message of Gleam code in an illustration <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_tested_code_blocks_hidden_gleam.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of Gleam code in an illustration <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_tested_code_blocks_hidden_gleam.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/usage.md:4: this line looks like Gleam code in a text illustration code fence; put Gleam code in a gleam block with the tested snippet badge
@@ -368,7 +366,7 @@ To check a doc comment from a test, without a whole project, call `check.check_g
 
 **A badge typed from memory.** *Symptom:* `not in the exact format`, and the badge looks right. *Fix:* the check compares the whole badge text, including `align="right"` and `style=flat-square`. Copy it from [Copy a badge](#copy-a-badge).
 
-**A guide badge anchor without the last hyphen.** *Symptom:* `has no heading with that anchor`. *Fix:* a guide heading with a badge ends with a space before the badge, so its anchor ends with `-`. Use `check.heading_anchors` when you're not sure.
+**A guide badge anchor without the last hyphen.** *Symptom:* `has no heading with that anchor`. *Fix:* a guide heading with a badge ends with a space before the badge, so its anchor ends with `-`. Use `check.get_heading_anchors` when you're not sure.
 
 **A guide badge to a guide that shows another snippet.** *Symptom:* `has no tested snippet badge that links to ...`. *Fix:* the guide section must show the same snippet file as the README example. Show the snippet in the guide too, or link the README example to the guide that shows it.
 

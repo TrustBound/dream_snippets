@@ -15,10 +15,13 @@ import dream_snippets/project_test
 import dream_snippets/release_code_test
 import dream_snippets/release_history_test
 import dream_snippets/release_notes_template_test
-import dream_test/coverage
-import dream_test/reporters/bdd
+import dream_snippets/shared_errors_test
+import dream_test/coverage.{json_path, minimum_percent, show_missing}
+import dream_test/reporters/bdd.{color}
 import dream_test/reporters/progress
-import dream_test/runner
+import dream_test/runner.{
+  exit_on_failure, progress_reporter, results_reporters, run,
+}
 import snippets_test
 
 pub fn main() {
@@ -40,16 +43,17 @@ pub fn main() {
     release_code_test.tests(),
     release_history_test.tests(),
     release_notes_template_test.tests(),
+    shared_errors_test.tests(),
     snippets_test.tests(),
   ])
-  |> runner.progress_reporter(progress.new())
-  |> runner.results_reporters([bdd.new() |> bdd.color()])
+  |> progress_reporter(progress.new())
+  |> results_reporters([bdd.new() |> color()])
   |> runner.coverage(
     coverage.new()
-    |> coverage.show_missing()
-    |> coverage.minimum_percent(100.0)
-    |> coverage.json_path("build/coverage/coverage.json"),
+    |> show_missing()
+    |> minimum_percent(100.0)
+    |> json_path("build/coverage/coverage.json"),
   )
-  |> runner.exit_on_failure()
-  |> runner.run()
+  |> exit_on_failure()
+  |> run()
 }

@@ -92,7 +92,7 @@ Its block holds `  my_app.greeting("Lucy", Formal)`, line 4 of the snippet as it
 
 A diff block shows the change itself. Here's the real output of `git diff 0.1.0 -- src/my_app.gleam`, the diff from `0.1.0` to the working tree. The test of this guide runs git in the example project and compares its output with this file:
 
-### The diff of the example project <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_upgrade_guides_git_diff.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The diff of the example project <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_upgrade_guides_git_diff.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 diff --git a/src/my_app.gleam b/src/my_app.gleam
@@ -130,13 +130,13 @@ A diff block is an excerpt of that. It starts with the `--- a/<path>` and `+++ b
 ```
 ````
 
-The badge links to GitHub's compare view, from the old tag to the version in `gleam.toml`. The anchor `#diff-<digest>` is GitHub's own anchor for one file in that view: the SHA-256 hex digest of the path. Work it out with a shell, `printf '%s' src/my_app.gleam | shasum -a 256`, or with `check.path_digest`. For `src/my_app.gleam`, the test of this guide asserts that it's `dc300fec45bded4a328557d8cdb35d83594380337bd562985800e8086dc62ebd`.
+The badge links to GitHub's compare view, from the old tag to the version in `gleam.toml`. The anchor `#diff-<digest>` is GitHub's own anchor for one file in that view: the SHA-256 hex digest of the path. Work it out with a shell, `printf '%s' src/my_app.gleam | shasum -a 256`, or with `check.get_path_digest`. For `src/my_app.gleam`, the test of this guide asserts that it's `dc300fec45bded4a328557d8cdb35d83594380337bd562985800e8086dc62ebd`.
 
 ## Step 4: Run the check
 
 Run `gleam run -m dream_snippets`:
 
-### The summary of the upgrade guide <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_upgrade_guides_passes.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The summary of the upgrade guide <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_upgrade_guides_passes.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 2 blocks and 1 diff block checked in 2 files, 0 problems; 0 file blocks, 0 command blocks and 0 output blocks checked; 0 illustration blocks
@@ -154,7 +154,7 @@ Each of these is the real output for the example project with one thing wrong. F
 
 **The old tag isn't in the clone.** Both blocks that need it fail:
 
-### The messages of a missing tag <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_upgrade_guides_no_tag.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The messages of a missing tag <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_upgrade_guides_no_tag.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/upgrading.md:7: the tag 0.1.0 is not in this clone; fetch the tags with "git fetch --tags" (a shallow clone has none)
@@ -166,7 +166,7 @@ Run `git fetch --tags` locally, and use `fetch-depth: 0` in CI. If the tag never
 
 **The old code names the current version.** Code at `0.2.0` is current code, so it needs a tested snippet instead:
 
-### The message of old code at the current version <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_upgrade_guides_current_version.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of old code at the current version <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_upgrade_guides_current_version.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/upgrading.md:7: the tag 0.2.0 is not a release before 0.2.0, the version in gleam.toml, so use the tested snippet badge for this code
@@ -175,7 +175,7 @@ docs/guides/upgrading.md:7: the tag 0.2.0 is not a release before 0.2.0, the ver
 
 **A diff line isn't in the real diff.** Here the block says `style: Style, loud: Bool`, a change that never happened:
 
-### The message of a diff line that is not in the diff <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_upgrade_guides_diff_line.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of a diff line that is not in the diff <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_upgrade_guides_diff_line.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/upgrading.md:24: this line is not in "git diff 0.1.0 -- src/my_app.gleam" at this place; a diff block shows lines of the real diff, in order and contiguous within a hunk
@@ -186,7 +186,7 @@ Copy the lines from `git diff <tag> -- <path>` again. A line also fails when it'
 
 **The anchor names another file.** The message gives you the right one:
 
-### The message of the anchor of another file <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_upgrade_guides_anchor.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of the anchor of another file <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_upgrade_guides_anchor.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/upgrading.md:19: the compare link anchor is not the one for src/my_app.gleam; use #diff-dc300fec45bded4a328557d8cdb35d83594380337bd562985800e8086dc62ebd
@@ -195,7 +195,7 @@ docs/guides/upgrading.md:19: the compare link anchor is not the one for src/my_a
 
 **Old code in the README.** The README shows only what works now:
 
-### The message of old code in the README <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_upgrade_guides_readme.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of old code in the README <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_upgrade_guides_readme.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 README.md:5: the code at an older release badge is only allowed in the guides under docs/guides and in release notes, because the README, the changelog and doc comments show only code of the current version
@@ -210,13 +210,13 @@ The old code and the diff need no test of their own: git is their proof, and the
 
 What's worth adding is the check itself in your test run, so `gleam test` fails on a stale upgrade guide before CI does. This test passes when the check prints only its summary line:
 
-### Fail the tests when the docs check fails <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_use_from_gleam_docs_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Fail the tests when the docs check fails <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_use_from_gleam_docs_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets
+import dream_snippets.{validate_project}
 
 pub fn docs_test() {
-  let output = dream_snippets.output(dream_snippets.check_project("."))
+  let output = dream_snippets.output(validate_project("."))
   let assert [_summary] = output.standard_output
 }
 ```

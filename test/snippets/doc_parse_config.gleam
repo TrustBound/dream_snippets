@@ -2,10 +2,10 @@
 ////
 //// Reads the project and the settings from the text of a gleam.toml.
 
-import dream_snippets/config.{type Config, type ConfigError}
+import dream_snippets/config.{type Config, type ConfigError, parse}
 
 pub fn read_config() -> Result(Config, ConfigError) {
-  config.parse(
+  parse(
     "name = \"my_app\"
 version = \"1.2.0\"
 repository = { type = \"github\", user = \"me\", repo = \"my_app\" }

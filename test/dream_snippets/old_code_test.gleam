@@ -8,6 +8,9 @@ import dream_snippets/check.{
   MalformedLineRange, MalformedOldCodeBadge, MissingFileAtTag, MissingOldTag,
   NotAnOlderRelease, OldCodeBadgeWithOtherBadge, OldCodeDiffers,
   OldCodeNotAllowed, Problem, Report, SnippetLink, UnsafeOldCodeLink,
+  empty_report, format_reason, parse_old_code_heading, validate_changelog,
+  validate_gleam_source, validate_markdown, validate_readme,
+  validate_release_notes,
 }
 import dream_snippets/git.{GitFailed, GitNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -17,8 +20,8 @@ import fixtures/check_context.{
   context, diff_file_header, diff_heading, diff_path, document, gleam_document,
   old_code_heading, old_code_heading_with, old_code_path, project,
 }
-import gleam/list
-import gleam/string
+import gleam/list.{flatten, map}
+import gleam/string.{replace, trim_end}
 
 const guide_file = "docs/guides/upgrading.md"
 
@@ -63,7 +66,7 @@ pub fn tests() -> TestSuite {
 
 /// Checks the lines as a guide with the fake context.
 fn check_guide(lines: List(String)) -> List(Problem) {
-  check.check_markdown(guide_file, document(lines), context()).problems
+  validate_markdown(guide_file, document(lines), context()).problems
 }
 
 fn passing_tests() -> UnitNode {
@@ -73,14 +76,14 @@ fn passing_tests() -> UnitNode {
       let lines = gleam_document(old_code_heading(old_code_path), old_lines)
 
       // Act
-      let report = check.check_markdown(guide_file, document(lines), context())
+      let report = validate_markdown(guide_file, document(lines), context())
 
       // Assert
       report
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -115,14 +118,14 @@ fn passing_tests() -> UnitNode {
 
       // Act
       let report =
-        check.check_release_notes("releases/release-3.0.0.md", notes, context())
+        validate_release_notes("releases/release-3.0.0.md", notes, context())
 
       // Assert
       report
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -142,7 +145,7 @@ fn passing_tests() -> UnitNode {
 
       // Act
       let problems =
-        check.check_markdown(guide_file, document(lines), with_tag).problems
+        validate_markdown(guide_file, document(lines), with_tag).problems
 
       // Assert
       problems
@@ -160,7 +163,7 @@ fn passing_tests() -> UnitNode {
 
       // Act
       let problems =
-        check.check_markdown(guide_file, document(lines), context()).problems
+        validate_markdown(guide_file, document(lines), context()).problems
 
       // Assert
       problems
@@ -179,8 +182,7 @@ fn place_tests() -> UnitNode {
   group("where the badge is allowed", [
     it("fails in a Markdown document that is not a guide", fn() {
       // Act
-      let problems =
-        check.check_markdown("x", document(block), context()).problems
+      let problems = validate_markdown("x", document(block), context()).problems
 
       // Assert
       problems
@@ -191,7 +193,7 @@ fn place_tests() -> UnitNode {
     it("fails in the README", fn() {
       // Act
       let problems =
-        check.check_readme("README.md", document(block), context()).problems
+        validate_readme("README.md", document(block), context()).problems
 
       // Assert
       problems
@@ -204,7 +206,7 @@ fn place_tests() -> UnitNode {
     it("fails in a checked changelog section", fn() {
       // Act
       let problems =
-        check.check_changelog("x", document(block), context()).problems
+        validate_changelog("x", document(block), context()).problems
 
       // Assert
       problems
@@ -216,11 +218,11 @@ fn place_tests() -> UnitNode {
       // Arrange
       let source =
         block
-        |> list.map(fn(line) { string.trim_end("/// " <> line) })
+        |> map(fn(line) { trim_end("/// " <> line) })
         |> document
 
       // Act
-      let problems = check.check_gleam_source("x", source, context()).problems
+      let problems = validate_gleam_source("x", source, context()).problems
 
       // Assert
       problems
@@ -262,7 +264,7 @@ fn badge_tests() -> UnitNode {
     it("fails a heading with no title", fn() {
       // Arrange
       let heading =
-        string.replace(old_code_heading(old_code_path), "### Before", "###")
+        replace(old_code_heading(old_code_path), "### Before", "###")
 
       // Act
       let problems = check_guide(gleam_document(heading, old_lines))
@@ -276,7 +278,7 @@ fn badge_tests() -> UnitNode {
     it("fails a line that is not a heading", fn() {
       // Arrange
       let line =
-        string.replace(old_code_heading(old_code_path), "### Before", "Before")
+        replace(old_code_heading(old_code_path), "### Before", "Before")
 
       // Act
       let problems = check_guide(gleam_document(line, old_lines))
@@ -331,13 +333,13 @@ fn badge_tests() -> UnitNode {
     it("fails a diff heading with the badge and the diff badge", fn() {
       // Arrange
       let heading =
-        string.replace(
+        replace(
           diff_heading("2.4.1...3.0.0", diff_path),
           "### Change",
           old_code_heading(old_code_path),
         )
       let lines =
-        list.flatten([
+        flatten([
           [heading, "", "```diff"],
           diff_file_header(diff_path),
           ["-  case request.stream {", "```"],
@@ -355,7 +357,7 @@ fn badge_tests() -> UnitNode {
     it("fails a link to another repository", fn() {
       // Arrange
       let heading =
-        string.replace(
+        replace(
           old_code_heading(old_code_path),
           "TrustBound/dream/",
           "someone/dream/",
@@ -474,7 +476,7 @@ fn tag_tests() -> UnitNode {
 
       // Act
       let problems =
-        check.check_markdown(guide_file, document(lines), no_git).problems
+        validate_markdown(guide_file, document(lines), no_git).problems
 
       // Assert
       problems
@@ -529,7 +531,7 @@ fn file_tests() -> UnitNode {
 
       // Act
       let problems =
-        check.check_markdown(guide_file, document(lines), failing).problems
+        validate_markdown(guide_file, document(lines), failing).problems
 
       // Assert
       problems
@@ -596,7 +598,7 @@ fn parse_tests() -> UnitNode {
     it("reads the tag, the path and the anchor", fn() {
       // Act
       let link =
-        check.parse_old_code_heading(
+        parse_old_code_heading(
           old_code_heading(old_code_path <> "#L2-L4"),
           project().repository,
         )
@@ -632,7 +634,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = list.map(reasons, check.describe_reason(_, project()))
+      let descriptions = map(reasons, format_reason(_, project()))
 
       // Assert
       descriptions

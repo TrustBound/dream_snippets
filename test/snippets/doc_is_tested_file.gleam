@@ -2,13 +2,13 @@
 ////
 //// Tells which paths a file block can link to.
 
-import dream_snippets/check
-import gleam/list
+import dream_snippets/check.{is_tested_file}
+import gleam/list.{map}
 
 pub fn tested_paths() -> List(Bool) {
   // Returns [True, True, False]
-  list.map(
+  map(
     [".github/workflows/ci.yml", "Makefile", "docs/example.yml"],
-    check.is_tested_file(_, ["test", ".github/", "Makefile"]),
+    is_tested_file(_, ["test", ".github/", "Makefile"]),
   )
 }

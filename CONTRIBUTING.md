@@ -29,7 +29,7 @@ dream_snippets is part of the [Dream](https://github.com/TrustBound/dream) famil
 
 2. **Run tests.** `make test` runs all tests, with line coverage. It's the same line that CI runs:
 
-   #### Run the tests <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/scripts/check.sh#L8"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+   #### Run the tests <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/scripts/check.sh#L8"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
    ```bash
    gleam test
@@ -42,7 +42,7 @@ dream_snippets is part of the [Dream](https://github.com/TrustBound/dream) famil
 
 4. **Format and verify.** `gleam format src test` formats the code. `make check` runs `scripts/check.sh`, the format check, build, tests, docs build and snippet check that CI runs:
 
-   #### What CI runs <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/scripts/check.sh#L6-L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+   #### What CI runs <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/scripts/check.sh#L6-L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
    ```bash
    gleam format --check src test
@@ -135,7 +135,7 @@ Every Gleam code block in the README and in doc comments comes from a tested sni
 
 dream_snippets checks its own docs. Run the check from the repository root with `make check-snippets`. It runs the same command as the last line of the CI script:
 
-### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```bash
 gleam run -m dream_snippets

@@ -2,11 +2,11 @@
 //// repository `me/my_app`. Each test writes the files of one step under
 //// `build/fixtures/` and checks them as the command does.
 
-import dream_snippets.{type Output}
-import fixtures/project
-import gleam/list
-import gleam/result
-import gleam/string
+import dream_snippets.{type Output, validate_project}
+import fixtures/project.{write_project}
+import gleam/list.{append, contains, filter, map}
+import gleam/result.{unwrap}
+import gleam/string.{concat}
 import simplifile
 
 /// The `gleam.toml` of the example project, with no settings. The guides
@@ -34,20 +34,20 @@ pub const guide_badge_end =
 /// file takes its place. Returns what the command prints.
 pub fn check(name: String, files: List(#(String, String))) -> Output {
   let base = [#("gleam.toml", gleam_toml()), #("src/my_app.gleam", main_module)]
-  let paths = list.map(files, fn(file) { file.0 })
-  let kept = list.filter(base, fn(file) { !list.contains(paths, file.0) })
+  let paths = map(files, fn(file) { file.0 })
+  let kept = filter(base, fn(file) { !contains(paths, file.0) })
   let assert Ok(directory) =
-    project.write_project("guide_" <> name, list.append(kept, files))
-  dream_snippets.output(dream_snippets.check_project(directory))
+    write_project("guide_" <> name, append(kept, files))
+  dream_snippets.output(validate_project(directory))
 }
 
 /// What the command prints for an output: each line of the standard
 /// output, then each line of the standard error, each with a line break.
 /// An output file of a guide holds this text.
 pub fn printed(output: Output) -> String {
-  list.append(output.standard_output, output.standard_error)
-  |> list.map(fn(line) { line <> "\n" })
-  |> string.concat
+  append(output.standard_output, output.standard_error)
+  |> map(fn(line) { line <> "\n" })
+  |> concat
 }
 
 /// Reads the output file `test/outputs/<name>.txt`, which a guide shows.
@@ -57,5 +57,5 @@ pub fn output_file(name: String) -> String {
 
 /// Reads a file of this repository, or returns an empty string.
 pub fn read(path: String) -> String {
-  simplifile.read(path) |> result.unwrap("")
+  simplifile.read(path) |> unwrap("")
 }

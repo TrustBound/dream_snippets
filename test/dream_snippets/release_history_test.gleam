@@ -6,15 +6,23 @@
 //// module and the snippet change at each release, so a block of the 0.2.0
 //// docs is only the same as the files at the tag 0.2.0.
 
-import dream_snippets.{type Output, Output}
-import dream_snippets/check
+import dream_snippets.{type Output, Output, validate_project}
+import dream_snippets/check.{get_path_digest}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
-import fixtures/project
-import gleam/list
-import gleam/string
-import simplifile
+import fixtures/project.{commit_again_and_tag, commit_and_tag, write_project}
+import gleam/list.{append, drop, reverse, try_each}
+import gleam/string.{join, replace, split}
+import simplifile.{type FileError, create_directory_all, write}
+
+pub fn tests() -> TestSuite {
+  describe("docs of older releases", [
+    release_notes_tests(),
+    changelog_tests(),
+    pre_release_tests(),
+  ])
+}
 
 fn gleam_toml(version: String) -> String {
   "name = \"my_app\"
@@ -101,7 +109,7 @@ fn old_code_heading(tag: String) -> String {
   <> "#L4\"><img align=\"right\" alt=\"Code at "
   <> tag
   <> "\" src=\"https://img.shields.io/badge/%F0%9F%93%9C_code_at-"
-  <> string.replace(tag, "-", "--")
+  <> replace(tag, "-", "--")
   <> "-lightgrey.svg?style=flat-square\"></a>"
 }
 
@@ -111,7 +119,7 @@ fn diff_heading(range: String) -> String {
   "### The change <a href=\"https://github.com/me/my_app/compare/"
   <> range
   <> "#diff-"
-  <> check.path_digest("src/my_app.gleam")
+  <> get_path_digest("src/my_app.gleam")
   <> diff_badge_end
 }
 
@@ -125,7 +133,7 @@ fn gleam_block(heading: String, call: String) -> String {
 fn diff_block(heading: String, lines: List(String)) -> String {
   heading
   <> "\n\n```diff\n--- a/src/my_app.gleam\n+++ b/src/my_app.gleam\n"
-  <> string.join(lines, "\n")
+  <> join(lines, "\n")
   <> "\n```\n"
 }
 
@@ -187,23 +195,23 @@ fn check_history(
 ) -> Output {
   let #(first_tag, second_tag) = tags
   let assert Ok(directory) =
-    project.write_project("release_history_" <> name, [
+    write_project("release_history_" <> name, [
       #("gleam.toml", gleam_toml("0.1.0")),
       #("src/my_app.gleam", module_0_1_0),
       #(snippet_path, snippet(call_0_1_0)),
     ])
-  let assert Ok(Nil) = project.commit_and_tag(directory, first_tag)
+  let assert Ok(Nil) = commit_and_tag(directory, first_tag)
   let assert Ok(Nil) =
     write_files(directory, [
       #("gleam.toml", gleam_toml("0.2.0")),
       #("src/my_app.gleam", module_0_2_0),
       #(snippet_path, snippet(call_0_2_0)),
     ])
-  let assert Ok(Nil) = project.commit_again_and_tag(directory, second_tag)
+  let assert Ok(Nil) = commit_again_and_tag(directory, second_tag)
   let assert Ok(Nil) =
     write_files(
       directory,
-      list.append(
+      append(
         [
           #("gleam.toml", gleam_toml(version)),
           #("src/my_app.gleam", module_0_3_0),
@@ -212,20 +220,18 @@ fn check_history(
         docs,
       ),
     )
-  dream_snippets.output(dream_snippets.check_project(directory))
+  dream_snippets.output(validate_project(directory))
 }
 
 fn write_files(
   directory: String,
   files: List(#(String, String)),
-) -> Result(Nil, simplifile.FileError) {
-  list.try_each(files, fn(file) {
+) -> Result(Nil, FileError) {
+  try_each(files, fn(file) {
     let path = directory <> "/" <> file.0
-    let parent =
-      path |> string.split("/") |> list.reverse |> list.drop(1) |> list.reverse
-    let assert Ok(Nil) =
-      simplifile.create_directory_all(string.join(parent, "/"))
-    simplifile.write(to: path, contents: file.1)
+    let parent = path |> split("/") |> reverse |> drop(1) |> reverse
+    let assert Ok(Nil) = create_directory_all(join(parent, "/"))
+    write(to: path, contents: file.1)
   })
 }
 
@@ -240,14 +246,6 @@ fn failed(lines: List(String)) -> Output {
 
 fn passed(summary: String) -> Output {
   Output(standard_output: [summary], standard_error: [], exit_status: 0)
-}
-
-pub fn tests() -> TestSuite {
-  describe("docs of older releases", [
-    release_notes_tests(),
-    changelog_tests(),
-    pre_release_tests(),
-  ])
 }
 
 fn release_notes_tests() -> UnitNode {

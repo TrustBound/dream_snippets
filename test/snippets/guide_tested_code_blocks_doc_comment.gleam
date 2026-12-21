@@ -2,7 +2,7 @@
 ////
 //// A function whose doc comment shows a tested example.
 
-import gleam/string
+import gleam/string.{capitalise}
 
 /// Builds a greeting for a name.
 ///
@@ -19,5 +19,5 @@ import gleam/string
 /// }
 /// ```
 pub fn greeting(name: String) -> String {
-  "Hello, " <> string.capitalise(name) <> "!"
+  "Hello, " <> capitalise(name) <> "!"
 }

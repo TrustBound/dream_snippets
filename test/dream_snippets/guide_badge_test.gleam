@@ -11,7 +11,9 @@ import dream_snippets/check.{
   GuideTextLink, MalformedGuideBadge, MissingBadgeHeading, MissingGuideAnchor,
   MissingGuideBadge, MissingGuideFile, NoGuideBadge, NotAGuidePath, Problem,
   Report, UnreadableFile, UntitledGuide, WrongGuideBadgeName, WrongGuideTag,
-  WrongTag,
+  WrongTag, empty_report, format_heading_slug, format_reason,
+  get_heading_anchors, is_guide_path, parse_example_heading, parse_guide_link,
+  validate_changelog, validate_gleam_source,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -22,10 +24,10 @@ import fixtures/check_context.{
   named_guide_badge_end, other_guide_path, project, readme_document,
   readme_heading, snippet_path, unreadable_guide_path, untitled_guide_path,
 }
-import gleam/list
+import gleam/list.{append, flatten, map}
 import gleam/option.{None, Some}
-import gleam/string
-import simplifile
+import gleam/string.{replace, trim_end}
+import simplifile.{Eacces}
 
 const example_target = "test/snippets/example.gleam#L7-L9"
 
@@ -59,7 +61,7 @@ fn readme_passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -83,7 +85,7 @@ fn readme_passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -96,7 +98,7 @@ fn readme_passing_tests() -> UnitNode {
       let lines =
         diff_document(
           diff_heading("2.4.1...3.0.0", diff_path),
-          list.append(diff_file_header(diff_path), [" import gleam/io"]),
+          append(diff_file_header(diff_path), [" import gleam/io"]),
         )
 
       // Act
@@ -107,7 +109,7 @@ fn readme_passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 0,
           diff_blocks_checked: 1,
           problems: [],
@@ -140,7 +142,7 @@ fn readme_badge_tests() -> UnitNode {
         <> guide_target
         <> guide_badge_end
       let line =
-        string.replace(
+        replace(
           heading(example_target),
           "### Example <a href=",
           "### Example " <> guide_badge <> " <a href=",
@@ -160,7 +162,7 @@ fn readme_badge_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace("blue.svg", "green.svg")
+        |> replace("blue.svg", "green.svg")
       let lines = readme_document(line)
 
       // Act
@@ -192,7 +194,7 @@ fn readme_badge_tests() -> UnitNode {
         // Arrange
         let line =
           heading(example_target)
-          |> string.replace("/blob/3.0.0/", "/blob/2.4.1/")
+          |> replace("/blob/3.0.0/", "/blob/2.4.1/")
         let lines = readme_document(line)
 
         // Act
@@ -263,7 +265,7 @@ fn readme_link_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace(
+        |> replace(
           "/blob/3.0.0/docs/guides/example.md#example-",
           "/blob/2.4.1/docs/guides/missing.md#example-",
         )
@@ -339,7 +341,7 @@ fn readme_link_tests() -> UnitNode {
         Problem(
           "README.md",
           1,
-          UnreadableFile(path: unreadable_guide_path, reason: simplifile.Eacces),
+          UnreadableFile(path: unreadable_guide_path, reason: Eacces),
         ),
       ])
       |> or_fail_with("A guide that cannot be read should fail")
@@ -398,7 +400,7 @@ fn readme_name_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace(
+        |> replace(
           "alt=\"Guide: Example guide\" title=\"Guide: Example guide\"",
           "alt=\"Guide\"",
         )
@@ -426,7 +428,7 @@ fn readme_name_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace(
+        |> replace(
           "title=\"Guide: Example guide\"",
           "title=\"Guide: Other guide\"",
         )
@@ -454,10 +456,7 @@ fn readme_name_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace(
-          "alt=\"Guide: Example guide\"",
-          "alt=\"Guide: Example\"",
-        )
+        |> replace("alt=\"Guide: Example guide\"", "alt=\"Guide: Example\"")
       let lines = readme_document(line)
 
       // Act
@@ -541,10 +540,10 @@ fn text_link_tests() -> UnitNode {
     it("fails a guide text link after a code block", fn() {
       // Arrange
       let lines =
-        list.append(
-          readme_document(readme_heading(example_target, guide_target)),
-          ["", guide_text_link],
-        )
+        append(readme_document(readme_heading(example_target, guide_target)), [
+          "",
+          guide_text_link,
+        ])
 
       // Act
       let report = check_readme(lines)
@@ -558,7 +557,7 @@ fn text_link_tests() -> UnitNode {
     it("fails a guide text link after text under the code block", fn() {
       // Arrange
       let lines =
-        list.append(readme_document(heading(example_target)), [
+        append(readme_document(heading(example_target)), [
           "",
           "Some text.",
           "",
@@ -577,7 +576,7 @@ fn text_link_tests() -> UnitNode {
     it("passes a guide text link after the next heading", fn() {
       // Arrange
       let lines =
-        list.append(readme_document(heading(example_target)), [
+        append(readme_document(heading(example_target)), [
           "",
           "## More",
           "",
@@ -596,7 +595,7 @@ fn text_link_tests() -> UnitNode {
     it("passes a guide text link after the next code block starts", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           readme_document(heading(example_target)),
           ["", "```text illustration", guide_text_link, "```"],
         ])
@@ -613,7 +612,7 @@ fn text_link_tests() -> UnitNode {
     it("passes a small link that is not to a guide", fn() {
       // Arrange
       let lines =
-        list.append(readme_document(heading(example_target)), [
+        append(readme_document(heading(example_target)), [
           "",
           "<sub>📖 [API](https://hexdocs.pm/dream/example.html)</sub>",
           "<sub>[Guide](docs/guides/example.md)</sub>",
@@ -651,7 +650,7 @@ fn other_document_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace("blue.svg", "green.svg")
+        |> replace("blue.svg", "green.svg")
       let lines = readme_document(line)
 
       // Act
@@ -667,11 +666,11 @@ fn other_document_tests() -> UnitNode {
       // Arrange
       let text =
         readme_document(readme_heading(example_target, guide_target))
-        |> list.map(fn(line) { string.trim_end("/// " <> line) })
+        |> map(fn(line) { trim_end("/// " <> line) })
         |> document
 
       // Act
-      let report = check.check_gleam_source("src/app.gleam", text, context())
+      let report = validate_gleam_source("src/app.gleam", text, context())
 
       // Assert
       report.problems
@@ -685,7 +684,7 @@ fn other_document_tests() -> UnitNode {
         document(readme_document(readme_heading(example_target, guide_target)))
 
       // Act
-      let report = check.check_changelog("CHANGELOG.md", text, context())
+      let report = validate_changelog("CHANGELOG.md", text, context())
 
       // Assert
       report.problems
@@ -705,7 +704,7 @@ fn parse_tests() -> UnitNode {
     it("reads both badges of a README example heading", fn() {
       // Act
       let parsed =
-        check.parse_example_heading(readme_heading(example_target, guide_target))
+        parse_example_heading(readme_heading(example_target, guide_target))
 
       // Assert
       parsed
@@ -726,10 +725,10 @@ fn parse_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace(" title=\"Guide: Example guide\"", "")
+        |> replace(" title=\"Guide: Example guide\"", "")
 
       // Act
-      let parsed = check.parse_example_heading(line)
+      let parsed = parse_example_heading(line)
 
       // Assert
       parsed
@@ -750,13 +749,13 @@ fn parse_tests() -> UnitNode {
       // Arrange
       let line =
         readme_heading(example_target, guide_target)
-        |> string.replace(
+        |> replace(
           "title=\"Guide: Example guide\"",
           "title=\"Guide\" class=\"x\"",
         )
 
       // Act
-      let parsed = check.parse_example_heading(line)
+      let parsed = parse_example_heading(line)
 
       // Assert
       parsed
@@ -768,7 +767,7 @@ fn parse_tests() -> UnitNode {
     }),
     it("reads a heading with no guide badge", fn() {
       // Act
-      let parsed = check.parse_example_heading(heading(example_target))
+      let parsed = parse_example_heading(heading(example_target))
 
       // Assert
       parsed
@@ -781,14 +780,14 @@ fn parse_tests() -> UnitNode {
     it("reads a guide badge in another place as broken", fn() {
       // Arrange
       let line =
-        string.replace(
+        replace(
           heading(example_target),
           "### Example",
           "### Example <img alt=\"Guide\">",
         )
 
       // Act
-      let parsed = check.parse_example_heading(line)
+      let parsed = parse_example_heading(line)
 
       // Assert
       parsed
@@ -800,7 +799,7 @@ fn parse_tests() -> UnitNode {
     }),
     it("reads the tag, the path and the anchor of a guide link", fn() {
       // Act
-      let link = check.parse_guide_link(guide_address, project().repository)
+      let link = parse_guide_link(guide_address, project().repository)
 
       // Assert
       link
@@ -816,7 +815,7 @@ fn parse_tests() -> UnitNode {
         "https://github.com/TrustBound/dream/blob/3.0.0/../secret.md#a"
 
       // Act
-      let link = check.parse_guide_link(address, project().repository)
+      let link = parse_guide_link(address, project().repository)
 
       // Assert
       link
@@ -837,8 +836,7 @@ fn parse_tests() -> UnitNode {
       ]
 
       // Act
-      let answers =
-        list.map(cases, fn(entry) { check.is_guide_path(entry.0, entry.1) })
+      let answers = map(cases, fn(entry) { is_guide_path(entry.0, entry.1) })
 
       // Assert
       answers
@@ -879,12 +877,12 @@ fn anchor_tests() -> UnitNode {
       ]
 
       // Act
-      let slugs = list.map(cases, fn(entry) { check.heading_slug(entry.0) })
+      let slugs = map(cases, fn(entry) { format_heading_slug(entry.0) })
 
       // Assert
       slugs
       |> should
-      |> be_equal(list.map(cases, fn(entry) { entry.1 }))
+      |> be_equal(map(cases, fn(entry) { entry.1 }))
       |> or_fail_with("Each heading should get GitHub's anchor")
     }),
     it("gives the anchors GitHub gives to headings with badge links", fn() {
@@ -908,7 +906,7 @@ fn anchor_tests() -> UnitNode {
         ])
 
       // Act
-      let anchors = check.heading_anchors(text)
+      let anchors = get_heading_anchors(text)
 
       // Assert
       anchors
@@ -932,7 +930,7 @@ fn anchor_tests() -> UnitNode {
         ])
 
       // Act
-      let anchors = check.heading_anchors(text)
+      let anchors = get_heading_anchors(text)
 
       // Assert
       anchors
@@ -969,7 +967,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = list.map(reasons, check.describe_reason(_, project()))
+      let descriptions = map(reasons, format_reason(_, project()))
 
       // Assert
       descriptions

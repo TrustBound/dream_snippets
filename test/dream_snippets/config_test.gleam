@@ -9,12 +9,13 @@ import dream_snippets/config.{
   CheckedRoot, Config, InvalidCheckedFromVersion, InvalidToml, MayBeMissing,
   MustExist, NameNotFound, RepeatedKey, RepositoryNotFound, RootNotAString,
   UnknownSetting, UnsupportedRepository, VersionNotFound, WrongSettingType,
+  format_error, parse,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
-import gleam/list
-import gleam/result
+import gleam/list.{map}
+import gleam/result.{map_error}
 
 const project_lines =
   "name = \"my_app\"
@@ -44,7 +45,7 @@ version = \"9\"
 "
 
       // Act
-      let parsed = config.parse(gleam_toml)
+      let parsed = parse(gleam_toml)
 
       // Assert
       parsed
@@ -92,7 +93,7 @@ guides = [\"docs/guides\", \"examples/guides/\"]
 "
 
       // Act
-      let parsed = config.parse(gleam_toml)
+      let parsed = parse(gleam_toml)
 
       // Assert
       parsed
@@ -129,7 +130,7 @@ guides = [\"docs/guides\", \"examples/guides/\"]
           <> "\n[tools.dream_snippets]\nmarkdown = [\"README.md\"]\n"
 
         // Act
-        let parsed = config.parse(gleam_toml)
+        let parsed = parse(gleam_toml)
 
         // Assert
         parsed
@@ -165,7 +166,7 @@ fn parse_error_tests() -> UnitNode {
   group("parse errors", [
     it("fails text that is not TOML", fn() {
       // Act
-      let parsed = config.parse("name = ")
+      let parsed = parse("name = ")
 
       // Assert
       parsed
@@ -175,7 +176,7 @@ fn parse_error_tests() -> UnitNode {
     }),
     it("fails a key that is set twice", fn() {
       // Act
-      let parsed = config.parse("name = \"a\"\nname = \"b\"\n")
+      let parsed = parse("name = \"a\"\nname = \"b\"\n")
 
       // Assert
       parsed
@@ -185,7 +186,7 @@ fn parse_error_tests() -> UnitNode {
     }),
     it("fails a file with no name", fn() {
       // Act
-      let parsed = config.parse("version = \"1.0.0\"\n")
+      let parsed = parse("version = \"1.0.0\"\n")
 
       // Assert
       parsed
@@ -196,7 +197,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a file with no version", fn() {
       // Act
       let parsed =
-        config.parse("name = \"my_app\"\n\n[dependencies]\nversion = \"9\"\n")
+        parse("name = \"my_app\"\n\n[dependencies]\nversion = \"9\"\n")
 
       // Assert
       parsed
@@ -206,7 +207,7 @@ fn parse_error_tests() -> UnitNode {
     }),
     it("fails a version that is not a string", fn() {
       // Act
-      let parsed = config.parse("name = \"my_app\"\nversion = 1\n")
+      let parsed = parse("name = \"my_app\"\nversion = 1\n")
 
       // Assert
       parsed
@@ -222,7 +223,7 @@ fn parse_error_tests() -> UnitNode {
     }),
     it("fails a file with no repository", fn() {
       // Act
-      let parsed = config.parse("name = \"my_app\"\nversion = \"1.0.0\"\n")
+      let parsed = parse("name = \"my_app\"\nversion = \"1.0.0\"\n")
 
       // Assert
       parsed
@@ -236,7 +237,7 @@ fn parse_error_tests() -> UnitNode {
         "name = \"a\"\nversion = \"1.0.0\"\nrepository = { type = \"gitlab\", user = \"me\", repo = \"a\" }\n"
 
       // Act
-      let parsed = config.parse(gleam_toml)
+      let parsed = parse(gleam_toml)
 
       // Assert
       parsed
@@ -250,7 +251,7 @@ fn parse_error_tests() -> UnitNode {
         "name = \"a\"\nversion = \"1.0.0\"\nrepository = { type = \"github\", user = \"me\" }\n"
 
       // Act
-      let parsed = config.parse(gleam_toml)
+      let parsed = parse(gleam_toml)
 
       // Assert
       parsed
@@ -260,8 +261,7 @@ fn parse_error_tests() -> UnitNode {
     }),
     it("fails a settings value that is not a table", fn() {
       // Act
-      let parsed =
-        config.parse(project_lines <> "tools = { dream_snippets = 1 }\n")
+      let parsed = parse(project_lines <> "tools = { dream_snippets = 1 }\n")
 
       // Assert
       parsed
@@ -278,7 +278,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a setting that the check does not know", fn() {
       // Act
       let parsed =
-        config.parse(project_lines <> "\n[tools.dream_snippets]\nroots = []\n")
+        parse(project_lines <> "\n[tools.dream_snippets]\nroots = []\n")
 
       // Assert
       parsed
@@ -289,7 +289,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a root list that is not an array", fn() {
       // Act
       let parsed =
-        config.parse(
+        parse(
           project_lines
           <> "\n[tools.dream_snippets]\nmarkdown = \"README.md\"\n",
         )
@@ -309,9 +309,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a root list that holds a value that is not a string", fn() {
       // Act
       let parsed =
-        config.parse(
-          project_lines <> "\n[tools.dream_snippets]\nchangelog = [1]\n",
-        )
+        parse(project_lines <> "\n[tools.dream_snippets]\nchangelog = [1]\n")
 
       // Assert
       parsed
@@ -322,9 +320,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a guides setting that is not an array", fn() {
       // Act
       let parsed =
-        config.parse(
-          project_lines <> "\n[tools.dream_snippets]\nguides = \"docs\"\n",
-        )
+        parse(project_lines <> "\n[tools.dream_snippets]\nguides = \"docs\"\n")
 
       // Assert
       parsed
@@ -341,9 +337,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a guides setting that holds a value that is not a string", fn() {
       // Act
       let parsed =
-        config.parse(
-          project_lines <> "\n[tools.dream_snippets]\nguides = [1]\n",
-        )
+        parse(project_lines <> "\n[tools.dream_snippets]\nguides = [1]\n")
 
       // Assert
       parsed
@@ -354,9 +348,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a badge guide that is not a string", fn() {
       // Act
       let parsed =
-        config.parse(
-          project_lines <> "\n[tools.dream_snippets]\nbadge_guide = true\n",
-        )
+        parse(project_lines <> "\n[tools.dream_snippets]\nbadge_guide = true\n")
 
       // Assert
       parsed
@@ -373,7 +365,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a release notes guide that is not a string", fn() {
       // Act
       let parsed =
-        config.parse(
+        parse(
           project_lines <> "\n[tools.dream_snippets]\nrelease_notes_guide = 1\n",
         )
 
@@ -392,7 +384,7 @@ fn parse_error_tests() -> UnitNode {
     it("fails a checked_from_version that is not a version", fn() {
       // Act
       let parsed =
-        config.parse(
+        parse(
           project_lines
           <> "\n[tools.dream_snippets]\nchecked_from_version = \"3\"\n",
         )
@@ -413,8 +405,7 @@ fn describe_error_tests() -> UnitNode {
       let text = "name = \"my_app\nversion = \"0.2.0\"\n"
 
       // Act
-      let message =
-        config.parse(text) |> result.map_error(config.describe_error)
+      let message = parse(text) |> map_error(format_error)
 
       // Assert
       message
@@ -440,7 +431,7 @@ fn describe_error_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = list.map(errors, config.describe_error)
+      let descriptions = map(errors, format_error)
 
       // Assert
       descriptions

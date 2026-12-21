@@ -7,11 +7,11 @@ import dream_snippets/check.{
   Project, Version,
 }
 import dream_snippets/git.{type GitError}
-import gleam/list
+import gleam/list.{flatten, key_find}
 import gleam/option.{type Option, None, Some}
-import gleam/result
-import gleam/string
-import simplifile
+import gleam/result.{replace_error}
+import gleam/string.{join}
+import simplifile.{type FileError, Eacces, Enoent}
 
 pub const snippet_path = "test/snippets/example.gleam"
 
@@ -198,55 +198,6 @@ pub fn context() -> CheckContext {
   )
 }
 
-fn fake_diff_between(
-  old_tag: String,
-  new_tag: String,
-  path: String,
-) -> Result(String, GitError) {
-  case old_tag, new_tag, path {
-    "2.3.0", "2.4.1", "src/app.gleam" -> Ok(fake_diff_between_tags)
-    _, _, _ -> Ok("")
-  }
-}
-
-fn read_fake_source(path: String) -> Result(String, simplifile.FileError) {
-  let files = [
-    #(snippet_path, snippet_source),
-    #(plain_snippet_path, plain_snippet_source),
-    #(tight_snippet_path, tight_snippet_source),
-    #(guide_path, guide_source()),
-    #(other_guide_path, "# Other guide\n\n## Setup\n"),
-    #(untitled_guide_path, untitled_guide_source()),
-    #(workflow_path, workflow_source),
-    #(script_path, script_source),
-    #(output_path, output_source),
-    #(untested_path, untested_source),
-  ]
-  case path == unreadable_path || path == unreadable_guide_path {
-    True -> Error(simplifile.Eacces)
-    False ->
-      list.key_find(files, path) |> result.replace_error(simplifile.Enoent)
-  }
-}
-
-fn fake_diff_from_tag(tag: String, path: String) -> Result(String, GitError) {
-  case tag, path {
-    "2.4.1", "src/app.gleam" -> Ok(fake_diff)
-    "2.4.1", "src/odd.gleam" -> Ok(odd_diff)
-    _, _ -> Ok("")
-  }
-}
-
-fn fake_file_at_tag(
-  tag: String,
-  path: String,
-) -> Result(Option(String), GitError) {
-  case tag, path {
-    "2.4.1", "src/old.gleam" -> Ok(Some(old_code_source))
-    _, _ -> Ok(None)
-  }
-}
-
 /// A heading with a "code at an older release" badge that links to
 /// `target` (a path and an optional anchor) at the tag 2.4.1.
 pub fn old_code_heading(target: String) -> String {
@@ -279,7 +230,7 @@ pub fn gleam_document(
   heading_line: String,
   body: List(String),
 ) -> List(String) {
-  list.flatten([[heading_line, "", "```gleam"], body, ["```"]])
+  flatten([[heading_line, "", "```gleam"], body, ["```"]])
 }
 
 /// A heading with a badge that links to `target` (a path and an optional
@@ -288,6 +239,115 @@ pub fn heading(target: String) -> String {
   "### Example <a href=\"https://github.com/TrustBound/dream/blob/3.0.0/"
   <> target
   <> badge_end
+}
+
+/// A README example heading: the tested snippet badge that links to
+/// `snippet_target`, then the guide badge that links to `guide_target`
+/// (a path and an anchor), both at the tag 3.0.0.
+pub fn readme_heading(snippet_target: String, guide_target: String) -> String {
+  heading(snippet_target)
+  <> " <a href=\"https://github.com/TrustBound/dream/blob/3.0.0/"
+  <> guide_target
+  <> guide_badge_end
+}
+
+/// A README with one example under `heading_line`. The heading is line 1
+/// and the fence line 3.
+pub fn readme_document(heading_line: String) -> List(String) {
+  flatten([[heading_line, "", "```gleam"], main_function(), ["```"]])
+}
+
+/// Checks the lines as the root README with the fake context.
+pub fn check_readme(lines: List(String)) -> Report {
+  check.validate_readme("README.md", document(lines), context())
+}
+
+/// A heading with a diff badge that links to the compare view `range`, at
+/// the anchor of `path`.
+pub fn diff_heading(range: String, path: String) -> String {
+  "### Change <a href=\"https://github.com/TrustBound/dream/compare/"
+  <> range
+  <> "#diff-"
+  <> check.get_path_digest(path)
+  <> diff_badge_end
+}
+
+/// A diff block under `heading_line`. The heading is line 1, the fence
+/// line 3, and the `body` lines start at line 4.
+pub fn diff_document(heading_line: String, body: List(String)) -> List(String) {
+  flatten([[heading_line, "", "```diff"], body, ["```"]])
+}
+
+pub fn diff_file_header(path: String) -> List(String) {
+  ["--- a/" <> path, "+++ b/" <> path]
+}
+
+pub fn document(lines: List(String)) -> String {
+  join(lines, "\n") <> "\n"
+}
+
+/// Checks the lines as the Markdown document `doc.md` with the fake
+/// context.
+pub fn check(lines: List(String)) -> Report {
+  check.validate_markdown("doc.md", document(lines), context())
+}
+
+/// Checks a diff block with a badge for 2.4.1...3.0.0 and the anchor of
+/// `diff_path`.
+pub fn diff_report(body: List(String)) -> Report {
+  check(diff_document(diff_heading("2.4.1...3.0.0", diff_path), body))
+}
+
+pub fn main_function() -> List(String) {
+  ["pub fn main() {", "  io.println(\"hi\")", "}"]
+}
+
+fn fake_diff_between(
+  old_tag: String,
+  new_tag: String,
+  path: String,
+) -> Result(String, GitError) {
+  case old_tag, new_tag, path {
+    "2.3.0", "2.4.1", "src/app.gleam" -> Ok(fake_diff_between_tags)
+    _, _, _ -> Ok("")
+  }
+}
+
+fn read_fake_source(path: String) -> Result(String, FileError) {
+  let files = [
+    #(snippet_path, snippet_source),
+    #(plain_snippet_path, plain_snippet_source),
+    #(tight_snippet_path, tight_snippet_source),
+    #(guide_path, guide_source()),
+    #(other_guide_path, "# Other guide\n\n## Setup\n"),
+    #(untitled_guide_path, untitled_guide_source()),
+    #(workflow_path, workflow_source),
+    #(script_path, script_source),
+    #(output_path, output_source),
+    #(untested_path, untested_source),
+  ]
+  case is_unreadable_path(path) {
+    True -> Error(Eacces)
+    False -> key_find(files, path) |> replace_error(Enoent)
+  }
+}
+
+fn fake_diff_from_tag(tag: String, path: String) -> Result(String, GitError) {
+  case tag, path {
+    "2.4.1", "src/app.gleam" -> Ok(fake_diff)
+    "2.4.1", "src/odd.gleam" -> Ok(odd_diff)
+    _, _ -> Ok("")
+  }
+}
+
+fn fake_file_at_tag(
+  tag: String,
+  path: String,
+) -> Result(Option(String), GitError) {
+  case tag, path {
+    "2.4.1", "src/old.gleam" -> Ok(Some(old_code_source))
+    _, _ -> Ok(None)
+  }
 }
 
 fn guide_source() -> String {
@@ -322,63 +382,6 @@ fn untitled_guide_source() -> String {
   ])
 }
 
-/// A README example heading: the tested snippet badge that links to
-/// `snippet_target`, then the guide badge that links to `guide_target`
-/// (a path and an anchor), both at the tag 3.0.0.
-pub fn readme_heading(snippet_target: String, guide_target: String) -> String {
-  heading(snippet_target)
-  <> " <a href=\"https://github.com/TrustBound/dream/blob/3.0.0/"
-  <> guide_target
-  <> guide_badge_end
-}
-
-/// A README with one example under `heading_line`. The heading is line 1
-/// and the fence line 3.
-pub fn readme_document(heading_line: String) -> List(String) {
-  list.flatten([[heading_line, "", "```gleam"], main_function(), ["```"]])
-}
-
-/// Checks the lines as the root README with the fake context.
-pub fn check_readme(lines: List(String)) -> Report {
-  check.check_readme("README.md", document(lines), context())
-}
-
-/// A heading with a diff badge that links to the compare view `range`, at
-/// the anchor of `path`.
-pub fn diff_heading(range: String, path: String) -> String {
-  "### Change <a href=\"https://github.com/TrustBound/dream/compare/"
-  <> range
-  <> "#diff-"
-  <> check.path_digest(path)
-  <> diff_badge_end
-}
-
-/// A diff block under `heading_line`. The heading is line 1, the fence
-/// line 3, and the `body` lines start at line 4.
-pub fn diff_document(heading_line: String, body: List(String)) -> List(String) {
-  list.flatten([[heading_line, "", "```diff"], body, ["```"]])
-}
-
-pub fn diff_file_header(path: String) -> List(String) {
-  ["--- a/" <> path, "+++ b/" <> path]
-}
-
-pub fn document(lines: List(String)) -> String {
-  string.join(lines, "\n") <> "\n"
-}
-
-/// Checks the lines as the Markdown document `doc.md` with the fake
-/// context.
-pub fn check(lines: List(String)) -> Report {
-  check.check_markdown("doc.md", document(lines), context())
-}
-
-/// Checks a diff block with a badge for 2.4.1...3.0.0 and the anchor of
-/// `diff_path`.
-pub fn diff_report(body: List(String)) -> Report {
-  check(diff_document(diff_heading("2.4.1...3.0.0", diff_path), body))
-}
-
-pub fn main_function() -> List(String) {
-  ["pub fn main() {", "  io.println(\"hi\")", "}"]
+fn is_unreadable_path(path: String) -> Bool {
+  path == unreadable_path || path == unreadable_guide_path
 }

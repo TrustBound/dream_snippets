@@ -1,4 +1,4 @@
-//// Tests for the kinds of code blocks: `check.classify_fence`, and the
+//// Tests for the kinds of code blocks: `check.get_fence_kind`, and the
 //// proof of each kind that is not a `gleam` or `diff` block. File,
 //// command and output blocks are copies of tested files, `gleam add` and
 //// `gleam deps update` lines name packages of `gleam.toml`, `toml`
@@ -14,17 +14,20 @@ import dream_snippets/check.{
   MissingFileBadgeHeading, MissingGuideBadge, MissingOutputBadgeHeading,
   OutputBlock, Problem, Project, Report, UnclosedFence, UnknownPackage,
   UnlabelledBlock, UnlabelledFence, UnsupportedPackageArgument, UntestedFile,
-  WrongDependencyRequirement,
+  Version, WrongDependencyRequirement, empty_report, format_reason,
+  format_release_requirement, get_fence_kind, validate_changelog,
+  validate_gleam_source, validate_markdown,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
 import fixtures/check_context.{
-  check, context, document, heading, old_code_heading, old_code_source,
-  output_path, output_source, project, script_path, untested_path, workflow_path,
+  check, check_readme, context, document, heading, old_code_heading,
+  old_code_source, output_path, output_source, project, script_path,
+  untested_path, workflow_path, workflow_source,
 }
-import gleam/list
-import gleam/string
+import gleam/list.{append, flatten, map}
+import gleam/string.{drop_end, split}
 
 pub fn tests() -> TestSuite {
   describe("block kinds", [
@@ -46,7 +49,7 @@ fn block(
   info: String,
   body: List(String),
 ) -> List(String) {
-  list.flatten([[heading_line, "", "```" <> info], body, ["```"]])
+  flatten([[heading_line, "", "```" <> info], body, ["```"]])
 }
 
 /// A block of `info` with no heading: the fence is line 3.
@@ -56,7 +59,7 @@ fn bare_block(info: String, body: List(String)) -> List(String) {
 
 /// The lines of a file, without its final newline.
 fn lines_of(source: String) -> List(String) {
-  source |> string.drop_end(1) |> string.split("\n")
+  source |> drop_end(1) |> split("\n")
 }
 
 fn tested_files() -> List(String) {
@@ -72,7 +75,7 @@ fn context_with_dependencies() -> check.CheckContext {
 }
 
 fn check_packages(body: List(String)) -> Report {
-  check.check_markdown(
+  validate_markdown(
     "doc.md",
     document(bare_block("sh", body)),
     context_with_dependencies(),
@@ -83,8 +86,7 @@ fn classify_tests() -> UnitNode {
   group("classify_fence", [
     it("reads gleam, diff and the example documents", fn() {
       // Act
-      let kinds =
-        list.map(["gleam", "diff", "markdown", "md"], check.classify_fence)
+      let kinds = map(["gleam", "diff", "markdown", "md"], get_fence_kind)
 
       // Assert
       kinds
@@ -99,8 +101,7 @@ fn classify_tests() -> UnitNode {
     }),
     it("reads the command languages", fn() {
       // Act
-      let kinds =
-        list.map(["bash", "sh", "shell", "console"], check.classify_fence)
+      let kinds = map(["bash", "sh", "shell", "console"], get_fence_kind)
 
       // Assert
       kinds
@@ -116,10 +117,7 @@ fn classify_tests() -> UnitNode {
     it("reads text as output and any other language as a file", fn() {
       // Act
       let kinds =
-        list.map(
-          ["text", "yaml", "Dockerfile", "toml title=x"],
-          check.classify_fence,
-        )
+        map(["text", "yaml", "Dockerfile", "toml title=x"], get_fence_kind)
 
       // Assert
       kinds
@@ -135,9 +133,9 @@ fn classify_tests() -> UnitNode {
     it("reads the illustration mark after a language", fn() {
       // Act
       let kinds =
-        list.map(
+        map(
           ["text illustration", "sh  illustration", "yaml illustration"],
-          check.classify_fence,
+          get_fence_kind,
         )
 
       // Assert
@@ -153,9 +151,9 @@ fn classify_tests() -> UnitNode {
     it("never reads gleam, diff or markdown as an illustration", fn() {
       // Act
       let kinds =
-        list.map(
+        map(
           ["gleam illustration", "diff illustration", "markdown illustration"],
-          check.classify_fence,
+          get_fence_kind,
         )
 
       // Assert
@@ -167,9 +165,9 @@ fn classify_tests() -> UnitNode {
     it("reads the mark only as the one word after the language", fn() {
       // Act
       let kinds =
-        list.map(
+        map(
           ["text illustration more", "text Illustration", "illustration", ""],
-          check.classify_fence,
+          get_fence_kind,
         )
 
       // Assert
@@ -191,11 +189,7 @@ fn file_block_tests() -> UnitNode {
     it("passes a copy of a tested file", fn() {
       // Arrange
       let lines =
-        block(
-          heading(workflow_path),
-          "yaml",
-          lines_of(check_context.workflow_source),
-        )
+        block(heading(workflow_path), "yaml", lines_of(workflow_source))
 
       // Act
       let report = check(lines)
@@ -203,7 +197,7 @@ fn file_block_tests() -> UnitNode {
       // Assert
       report
       |> should
-      |> be_equal(Report(..check.empty_report(), file_blocks_checked: 1))
+      |> be_equal(Report(..empty_report(), file_blocks_checked: 1))
       |> or_fail_with("The copy should pass and count as a file block")
     }),
     it("passes a line range of a tested file", fn() {
@@ -245,8 +239,7 @@ fn file_block_tests() -> UnitNode {
     }),
     it("says when no tested file is set", fn() {
       // Act
-      let message =
-        check.describe_reason(UntestedFile("Dockerfile", []), project())
+      let message = format_reason(UntestedFile("Dockerfile", []), project())
 
       // Assert
       message
@@ -317,7 +310,7 @@ fn file_block_tests() -> UnitNode {
 
       // Act
       let report =
-        check.check_markdown("docs/guides/a.md", document(lines), context())
+        validate_markdown("docs/guides/a.md", document(lines), context())
 
       // Assert
       report.problems
@@ -346,7 +339,7 @@ fn command_block_tests() -> UnitNode {
       // Assert
       report
       |> should
-      |> be_equal(Report(..check.empty_report(), command_blocks_checked: 1))
+      |> be_equal(Report(..empty_report(), command_blocks_checked: 1))
       |> or_fail_with("The copy should pass and count as a command block")
     }),
     it("fails a command block with no heading", fn() {
@@ -398,7 +391,7 @@ fn output_block_tests() -> UnitNode {
       // Assert
       report
       |> should
-      |> be_equal(Report(..check.empty_report(), output_blocks_checked: 1))
+      |> be_equal(Report(..empty_report(), output_blocks_checked: 1))
       |> or_fail_with("The copy should pass and count as an output block")
     }),
     it("fails an output block with no heading", fn() {
@@ -414,13 +407,10 @@ fn output_block_tests() -> UnitNode {
     it("does not read a Tested source line after an output block", fn() {
       // Arrange
       let lines =
-        list.append(
-          block(heading(output_path), "text", lines_of(output_source)),
-          [
-            "",
-            "Tested source is a word in this sentence.",
-          ],
-        )
+        append(block(heading(output_path), "text", lines_of(output_source)), [
+          "",
+          "Tested source is a word in this sentence.",
+        ])
 
       // Act
       let report = check(lines)
@@ -444,7 +434,7 @@ fn illustration_tests() -> UnitNode {
       // Assert
       report
       |> should
-      |> be_equal(Report(..check.empty_report(), illustration_blocks: 1))
+      |> be_equal(Report(..empty_report(), illustration_blocks: 1))
       |> or_fail_with("An illustration should be counted")
     }),
     it("fails Gleam code in an illustration", fn() {
@@ -487,7 +477,7 @@ fn package_tests() -> UnitNode {
       // Assert
       report
       |> should
-      |> be_equal(Report(..check.empty_report(), command_blocks_checked: 1))
+      |> be_equal(Report(..empty_report(), command_blocks_checked: 1))
       |> or_fail_with("Known packages should pass with no badge")
     }),
     it("fails a package that the project does not use", fn() {
@@ -556,7 +546,7 @@ fn dependency_tests() -> UnitNode {
       // Assert
       report
       |> should
-      |> be_equal(Report(..check.empty_report(), file_blocks_checked: 1))
+      |> be_equal(Report(..empty_report(), file_blocks_checked: 1))
       |> or_fail_with("The release requirement should pass with no badge")
     }),
     it("fails another requirement", fn() {
@@ -596,7 +586,7 @@ fn dependency_tests() -> UnitNode {
 
       // Act
       let report =
-        check.check_markdown(
+        validate_markdown(
           "doc.md",
           document(lines),
           context_with_dependencies(),
@@ -622,13 +612,10 @@ fn dependency_tests() -> UnitNode {
           "```",
         ])
       let older =
-        CheckContext(
-          ..context(),
-          checked_from_version: check.Version(2, 0, 0, []),
-        )
+        CheckContext(..context(), checked_from_version: Version(2, 0, 0, []))
 
       // Act
-      let report = check.check_changelog("CHANGELOG.md", changelog, older)
+      let report = validate_changelog("CHANGELOG.md", changelog, older)
 
       // Assert
       report.problems
@@ -667,7 +654,7 @@ fn dependency_tests() -> UnitNode {
     }),
     it("names no next major for a release that is not a version", fn() {
       // Act
-      let requirement = check.release_requirement("main")
+      let requirement = format_release_requirement("main")
 
       // Assert
       requirement
@@ -736,7 +723,7 @@ fn place_tests() -> UnitNode {
         "/// Runs it.\n///\n/// ```sh\n/// make test\n/// ```\npub fn run() {\n  Nil\n}\n"
 
       // Act
-      let report = check.check_gleam_source("src/app.gleam", source, context())
+      let report = validate_gleam_source("src/app.gleam", source, context())
 
       // Assert
       report.problems
@@ -751,7 +738,7 @@ fn place_tests() -> UnitNode {
       let lines = block(heading(workflow_path <> "#L1"), "yaml", ["name: CI"])
 
       // Act
-      let report = check_context.check_readme(lines)
+      let report = check_readme(lines)
 
       // Assert
       report.problems

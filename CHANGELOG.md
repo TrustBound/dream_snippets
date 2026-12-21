@@ -5,6 +5,18 @@ All notable changes to `dream_snippets` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - Unreleased
+
+### Breaking
+
+- Update library imports and parser error matches using the [migration guide](releases/release-2.0.0.md#migration-guide). The command and its configuration remain compatible.
+
+### Added
+
+- Preserve the original typed cause when mapping parser, Git, configuration, document and project failures to Dream Errors 2.
+- Verify the CLI exit path and reading example files from a configured directory.
+- Run the full Dream Standards rules in a separate development project to avoid a dependency cycle.
+
 ## [1.0.0] - 2026-11-24
 
 ### Added

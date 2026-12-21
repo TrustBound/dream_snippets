@@ -2,7 +2,7 @@
 ////
 //// Splits the text of a git diff into its hunks.
 
-import dream_snippets/check.{type DiffHunk}
+import dream_snippets/check.{type DiffHunk, parse_hunks}
 
 pub fn hunks() -> List(DiffHunk) {
   let diff_text =
@@ -23,5 +23,5 @@ pub fn hunks() -> List(DiffHunk) {
   //     " }",
   //   ]),
   // ]
-  check.parse_hunks(diff_text)
+  parse_hunks(diff_text)
 }
