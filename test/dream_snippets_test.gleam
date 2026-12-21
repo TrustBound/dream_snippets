@@ -15,6 +15,7 @@ import dream_snippets/project_test
 import dream_snippets/release_code_test
 import dream_snippets/release_history_test
 import dream_snippets/release_notes_template_test
+import dream_snippets/shared_errors_test
 import dream_test/coverage.{json_path, minimum_percent, show_missing}
 import dream_test/reporters/bdd.{color}
 import dream_test/reporters/progress
@@ -42,6 +43,7 @@ pub fn main() {
     release_code_test.tests(),
     release_history_test.tests(),
     release_notes_template_test.tests(),
+    shared_errors_test.tests(),
     snippets_test.tests(),
   ])
   |> progress_reporter(progress.new())

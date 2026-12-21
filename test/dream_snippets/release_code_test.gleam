@@ -9,8 +9,8 @@ import dream_snippets/check.{
   CheckContext, DiffLineNotFound, FilesAtTag, GitUnavailable,
   MissingBadgeHeading, MissingFileAtTag, MissingReleaseTag, NoDiffForPath,
   NotAnOlderRelease, Problem, ReleaseNotBeforeVersion, Report, UnsafeOldCodeLink,
-  Version, WorkingTree, WrongTag, check_changelog, check_release_notes,
-  describe_reason, empty_report, one_line,
+  Version, WorkingTree, WrongTag, empty_report, format_one_line, format_reason,
+  validate_changelog, validate_release_notes,
 }
 import dream_snippets/git.{GitFailed, GitNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -54,7 +54,7 @@ fn changelog(name: String, lines: List(String)) -> String {
 }
 
 fn check_section(name: String, lines: List(String)) -> List(check.Problem) {
-  check_changelog(
+  validate_changelog(
     "CHANGELOG.md",
     changelog(name, lines),
     all_sections_context(),
@@ -66,7 +66,7 @@ fn check_section_with(
   lines: List(String),
   with_context: check.CheckContext,
 ) -> List(check.Problem) {
-  check_changelog("CHANGELOG.md", changelog(name, lines), with_context).problems
+  validate_changelog("CHANGELOG.md", changelog(name, lines), with_context).problems
 }
 
 fn snippet_tests() -> UnitNode {
@@ -248,7 +248,7 @@ fn old_code_tests() -> UnitNode {
 
       // Act
       let problems =
-        check_release_notes(
+        validate_release_notes(
           "releases/release-2.4.1.md",
           notes,
           all_sections_context(),
@@ -281,7 +281,7 @@ fn section_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check_changelog("CHANGELOG.md", text, context())
+      let report = validate_changelog("CHANGELOG.md", text, context())
 
       // Assert
       report
@@ -349,7 +349,7 @@ fn message_tests() -> UnitNode {
 
       // Act
       let messages =
-        map(reasons, fn(reason) { describe_reason(reason, project()) })
+        map(reasons, fn(reason) { format_reason(reason, project()) })
 
       // Assert
       messages
@@ -367,7 +367,7 @@ fn message_tests() -> UnitNode {
     }),
     it("shows other control characters as hexadecimal escapes", fn() {
       // Act
-      let line = one_line("a\u{1B}[31mb\u{85}c\u{7F}")
+      let line = format_one_line("a\u{1B}[31mb\u{85}c\u{7F}")
 
       // Assert
       line

@@ -210,7 +210,7 @@ The examples in this guide don't need git. A `diff` block, a block of code at an
 
 If you use `make`, a target keeps the command short for local runs. This is the target of this package's own Makefile:
 
-### The check-snippets target <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/Makefile#L22-L23"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The check-snippets target <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/Makefile#L27-L28"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```makefile
 check-snippets:

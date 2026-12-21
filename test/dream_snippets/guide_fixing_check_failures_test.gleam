@@ -5,7 +5,7 @@
 //// and asserts the exact lines that the guide shows.
 
 import dream_snippets.{
-  InvalidConfig, ListFailed, MissingRoot, ReadFailed, describe_error,
+  InvalidConfig, ListFailed, MissingRoot, ReadFailed, format_error,
 }
 import dream_snippets/check.{
   type Project, type Reason, BlockDiffers, DiffLineNotFound, EmptyDiffBlock,
@@ -23,8 +23,8 @@ import dream_snippets/check.{
   ReversedLineRange, UnclosedFence, UnknownPackage, UnlabelledFence,
   UnreadableFile, UnsafeOldCodeLink, UnsupportedPackageArgument, UntestedFile,
   UntitledGuide, WorkingTree, WrongDependencyRequirement, WrongDiffAnchor,
-  WrongGuideBadgeName, WrongGuideTag, WrongNewTag, WrongTag, describe_problem,
-  parse_snippet_link, path_digest,
+  WrongGuideBadgeName, WrongGuideTag, WrongNewTag, WrongTag, format_problem,
+  get_path_digest, parse_snippet_link,
 }
 import dream_snippets/config.{parse}
 import dream_snippets/git.{GitFailed, GitNotFound}
@@ -227,7 +227,7 @@ pub fn tests() -> TestSuite {
             19,
             WrongDiffAnchor(
               "src/my_app.gleam",
-              "#diff-" <> path_digest("src/my_app.gleam"),
+              "#diff-" <> get_path_digest("src/my_app.gleam"),
             ),
           ),
           #(19, MissingOldTag("0.1.0")),
@@ -348,9 +348,9 @@ pub fn tests() -> TestSuite {
           gleam_toml
           <> "\n[tools.dream_snippets]\nchecked_from_version = \"1.0\"\n",
         ),
-        "error: " <> describe_error(MissingRoot("examples")),
-        "error: " <> describe_error(ReadFailed("gleam.toml", Enoent)),
-        "error: " <> describe_error(ListFailed("docs", Eacces)),
+        "error: " <> format_error(MissingRoot("examples")),
+        "error: " <> format_error(ReadFailed("gleam.toml", Enoent)),
+        "error: " <> format_error(ListFailed("docs", Eacces)),
       ]
 
       // Assert
@@ -383,7 +383,7 @@ fn project() -> Project {
 fn lines(file: String, problems: List(#(Int, Reason))) -> List(String) {
   let project = project()
   map(problems, fn(problem) {
-    describe_problem(Problem(file, problem.0, problem.1), project)
+    format_problem(Problem(file, problem.0, problem.1), project)
   })
 }
 
@@ -392,7 +392,7 @@ fn lines(file: String, problems: List(#(Int, Reason))) -> List(String) {
 fn config_error_line(gleam_toml: String) -> String {
   case parse(gleam_toml) {
     Ok(_) -> "no error"
-    Error(error) -> "error: " <> describe_error(InvalidConfig(error))
+    Error(error) -> "error: " <> format_error(InvalidConfig(error))
   }
 }
 

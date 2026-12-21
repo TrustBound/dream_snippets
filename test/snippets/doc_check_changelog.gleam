@@ -3,7 +3,8 @@
 //// Checks a changelog, and leaves out the sections before version 1.0.0.
 
 import dream_snippets/check.{
-  type Report, CheckContext, GitHubRepository, Project, Version, check_changelog,
+  type Report, CheckContext, GitHubRepository, Project, Version,
+  validate_changelog,
 }
 import dream_snippets/git.{GitNotFound}
 import simplifile.{read}
@@ -36,5 +37,5 @@ pub fn check_my_changelog() -> Report {
   // Returns Report(..empty_report(), blocks_checked: 1, problems: [
   //   Problem(file: "CHANGELOG.md", line: 5, reason: MissingBadgeHeading),
   // ])
-  check_changelog("CHANGELOG.md", changelog, context)
+  validate_changelog("CHANGELOG.md", changelog, context)
 }

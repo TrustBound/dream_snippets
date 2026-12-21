@@ -2,9 +2,9 @@
 ////
 //// Makes the anchor that GitHub gives a heading.
 
-import dream_snippets/check.{heading_slug}
+import dream_snippets/check.{format_heading_slug}
 
 pub fn anchor() -> String {
   // Returns "the-requestbody-type"
-  heading_slug("The `RequestBody` type")
+  format_heading_slug("The `RequestBody` type")
 }

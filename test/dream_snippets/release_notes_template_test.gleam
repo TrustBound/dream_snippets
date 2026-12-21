@@ -11,7 +11,7 @@ import dream_snippets/check.{
   MissingReleaseNotesSubsection, OptionalSection, Problem,
   ReleaseNotesSectionOutOfOrder, ReleaseNotesTitleMismatch,
   RepeatedReleaseNotesSection, RequiredSection, UnknownReleaseNotesSection,
-  check_release_notes_template, describe_reason, release_notes_template,
+  format_reason, release_notes_template, validate_release_notes_template,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -30,6 +30,16 @@ const file = "releases/release-3.0.0.md"
 const guide_path = "docs/guides/release-notes-template.md"
 
 const no_difference = "the guide lists the sections of the template"
+
+// ---------------------------------------------------------------------------
+// The guide
+// ---------------------------------------------------------------------------
+
+/// One item of a section list: the headings in backticks, joined with
+/// ` or `, and the mark `required` or `optional`.
+type SectionItem {
+  SectionItem(headings: String, mark: String)
+}
 
 pub fn tests() -> TestSuite {
   describe("dream_snippets/check release notes template", [
@@ -93,7 +103,7 @@ fn passing_tests() -> UnitNode {
       let text = notes(upgrade_lines())
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -122,7 +132,7 @@ fn passing_tests() -> UnitNode {
         ])
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -141,7 +151,7 @@ fn passing_tests() -> UnitNode {
         )
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -160,7 +170,7 @@ fn passing_tests() -> UnitNode {
 
       // Act
       let problems =
-        check_release_notes_template("releases/release-3.0.0-rc.1.md", text)
+        validate_release_notes_template("releases/release-3.0.0-rc.1.md", text)
 
       // Assert
       problems
@@ -179,7 +189,7 @@ fn title_tests() -> UnitNode {
         notes(replace_line(upgrade_lines(), 1, "# my_app 2.0.0 Release Notes"))
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -199,7 +209,7 @@ fn title_tests() -> UnitNode {
         notes(replace_line(upgrade_lines(), 1, "#  3.0.0 Release Notes"))
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -218,7 +228,7 @@ fn title_tests() -> UnitNode {
       let text = notes(upgrade_lines())
 
       // Act
-      let problems = check_release_notes_template("releases/notes.md", text)
+      let problems = validate_release_notes_template("releases/notes.md", text)
 
       // Assert
       problems
@@ -237,7 +247,7 @@ fn title_tests() -> UnitNode {
       let text = notes(remove_line(upgrade_lines(), 3))
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -255,7 +265,7 @@ fn title_tests() -> UnitNode {
         )
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -265,7 +275,7 @@ fn title_tests() -> UnitNode {
     }),
     it("fails an empty file for each missing part", fn() {
       // Act
-      let problems = check_release_notes_template(file, "")
+      let problems = validate_release_notes_template(file, "")
 
       // Assert
       problems
@@ -292,7 +302,7 @@ fn section_tests() -> UnitNode {
       let text = notes(replace_line(upgrade_lines(), 4, "## Files changed"))
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -318,7 +328,7 @@ fn section_tests() -> UnitNode {
         ])
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -349,7 +359,7 @@ fn section_tests() -> UnitNode {
         ])
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -368,7 +378,7 @@ fn section_tests() -> UnitNode {
       let text = notes(replace_line(upgrade_lines(), 9, "## Installing"))
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -398,7 +408,7 @@ fn section_tests() -> UnitNode {
       let text = notes(remove_line(upgrade_lines(), 7))
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -411,7 +421,7 @@ fn section_tests() -> UnitNode {
       let text = notes(upgrade_lines() |> remove_line(9) |> remove_line(8))
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -431,7 +441,7 @@ fn section_tests() -> UnitNode {
         )
 
       // Act
-      let problems = check_release_notes_template(file, text)
+      let problems = validate_release_notes_template(file, text)
 
       // Assert
       problems
@@ -474,7 +484,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = list.map(reasons, describe_reason(_, project()))
+      let descriptions = list.map(reasons, format_reason(_, project()))
 
       // Assert
       descriptions
@@ -493,16 +503,6 @@ fn describe_tests() -> UnitNode {
       |> or_fail_with("Each message should name the problem and the guide")
     }),
   ])
-}
-
-// ---------------------------------------------------------------------------
-// The guide
-// ---------------------------------------------------------------------------
-
-/// One item of a section list: the headings in backticks, joined with
-/// ` or `, and the mark `required` or `optional`.
-type SectionItem {
-  SectionItem(headings: String, mark: String)
 }
 
 /// The section list of the template in the code, as items.

@@ -4,7 +4,7 @@
 
 import dream_snippets/check.{
   type Report, CheckContext, GitHubRepository, Project, Version,
-  check_gleam_source,
+  validate_gleam_source,
 }
 import dream_snippets/git.{GitNotFound}
 import simplifile.{read}
@@ -44,5 +44,5 @@ pub fn hello() -> Nil {
   // Returns Report(..empty_report(), blocks_checked: 1, problems: [
   //   Problem(file: "src/app.gleam", line: 3, reason: MissingBadgeHeading),
   // ])
-  check_gleam_source("src/app.gleam", source, context)
+  validate_gleam_source("src/app.gleam", source, context)
 }

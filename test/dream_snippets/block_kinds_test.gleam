@@ -1,4 +1,4 @@
-//// Tests for the kinds of code blocks: `check.classify_fence`, and the
+//// Tests for the kinds of code blocks: `check.get_fence_kind`, and the
 //// proof of each kind that is not a `gleam` or `diff` block. File,
 //// command and output blocks are copies of tested files, `gleam add` and
 //// `gleam deps update` lines name packages of `gleam.toml`, `toml`
@@ -14,9 +14,9 @@ import dream_snippets/check.{
   MissingFileBadgeHeading, MissingGuideBadge, MissingOutputBadgeHeading,
   OutputBlock, Problem, Project, Report, UnclosedFence, UnknownPackage,
   UnlabelledBlock, UnlabelledFence, UnsupportedPackageArgument, UntestedFile,
-  Version, WrongDependencyRequirement, check_changelog, check_gleam_source,
-  check_markdown, classify_fence, describe_reason, empty_report,
-  release_requirement,
+  Version, WrongDependencyRequirement, empty_report, format_reason,
+  format_release_requirement, get_fence_kind, validate_changelog,
+  validate_gleam_source, validate_markdown,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -75,7 +75,7 @@ fn context_with_dependencies() -> check.CheckContext {
 }
 
 fn check_packages(body: List(String)) -> Report {
-  check_markdown(
+  validate_markdown(
     "doc.md",
     document(bare_block("sh", body)),
     context_with_dependencies(),
@@ -86,7 +86,7 @@ fn classify_tests() -> UnitNode {
   group("classify_fence", [
     it("reads gleam, diff and the example documents", fn() {
       // Act
-      let kinds = map(["gleam", "diff", "markdown", "md"], classify_fence)
+      let kinds = map(["gleam", "diff", "markdown", "md"], get_fence_kind)
 
       // Assert
       kinds
@@ -101,7 +101,7 @@ fn classify_tests() -> UnitNode {
     }),
     it("reads the command languages", fn() {
       // Act
-      let kinds = map(["bash", "sh", "shell", "console"], classify_fence)
+      let kinds = map(["bash", "sh", "shell", "console"], get_fence_kind)
 
       // Assert
       kinds
@@ -117,7 +117,7 @@ fn classify_tests() -> UnitNode {
     it("reads text as output and any other language as a file", fn() {
       // Act
       let kinds =
-        map(["text", "yaml", "Dockerfile", "toml title=x"], classify_fence)
+        map(["text", "yaml", "Dockerfile", "toml title=x"], get_fence_kind)
 
       // Assert
       kinds
@@ -135,7 +135,7 @@ fn classify_tests() -> UnitNode {
       let kinds =
         map(
           ["text illustration", "sh  illustration", "yaml illustration"],
-          classify_fence,
+          get_fence_kind,
         )
 
       // Assert
@@ -153,7 +153,7 @@ fn classify_tests() -> UnitNode {
       let kinds =
         map(
           ["gleam illustration", "diff illustration", "markdown illustration"],
-          classify_fence,
+          get_fence_kind,
         )
 
       // Assert
@@ -167,7 +167,7 @@ fn classify_tests() -> UnitNode {
       let kinds =
         map(
           ["text illustration more", "text Illustration", "illustration", ""],
-          classify_fence,
+          get_fence_kind,
         )
 
       // Assert
@@ -239,7 +239,7 @@ fn file_block_tests() -> UnitNode {
     }),
     it("says when no tested file is set", fn() {
       // Act
-      let message = describe_reason(UntestedFile("Dockerfile", []), project())
+      let message = format_reason(UntestedFile("Dockerfile", []), project())
 
       // Assert
       message
@@ -310,7 +310,7 @@ fn file_block_tests() -> UnitNode {
 
       // Act
       let report =
-        check_markdown("docs/guides/a.md", document(lines), context())
+        validate_markdown("docs/guides/a.md", document(lines), context())
 
       // Assert
       report.problems
@@ -586,7 +586,11 @@ fn dependency_tests() -> UnitNode {
 
       // Act
       let report =
-        check_markdown("doc.md", document(lines), context_with_dependencies())
+        validate_markdown(
+          "doc.md",
+          document(lines),
+          context_with_dependencies(),
+        )
 
       // Assert
       report.problems
@@ -611,7 +615,7 @@ fn dependency_tests() -> UnitNode {
         CheckContext(..context(), checked_from_version: Version(2, 0, 0, []))
 
       // Act
-      let report = check_changelog("CHANGELOG.md", changelog, older)
+      let report = validate_changelog("CHANGELOG.md", changelog, older)
 
       // Assert
       report.problems
@@ -650,7 +654,7 @@ fn dependency_tests() -> UnitNode {
     }),
     it("names no next major for a release that is not a version", fn() {
       // Act
-      let requirement = release_requirement("main")
+      let requirement = format_release_requirement("main")
 
       // Assert
       requirement
@@ -719,7 +723,7 @@ fn place_tests() -> UnitNode {
         "/// Runs it.\n///\n/// ```sh\n/// make test\n/// ```\npub fn run() {\n  Nil\n}\n"
 
       // Act
-      let report = check_gleam_source("src/app.gleam", source, context())
+      let report = validate_gleam_source("src/app.gleam", source, context())
 
       // Assert
       report.problems

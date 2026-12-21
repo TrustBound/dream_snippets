@@ -61,7 +61,7 @@ One command in CI, or one Gleam call in your tests. [Read more](https://github.c
 | Feature           | What you get                                                                              |
 | ----------------- | ----------------------------------------------------------------------------------------- |
 | ⌨️ **One command** | `gleam run -m dream_snippets` prints one line for each problem and stops with exit code 1 |
-| 🧰 **From Gleam** | `check_project` returns the result, for your tests or your own tools                      |
+| 🧰 **From Gleam** | `validate_project` returns the result, for your tests or your own tools                      |
 | 🔌 **No network** | The check reads files and git only                                                        |
 
 ## A Quick Example

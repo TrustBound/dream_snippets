@@ -42,15 +42,16 @@
 //// that file. In both cases, the notes of a version before
 //// `checked_from_version` are skipped.
 
+import dream_errors.{Invalid}
 import dream_snippets/check.{
-  type DocumentKind, type Project, type Version, Changelog, GitHubRepository,
-  GleamSource, MarkdownDocument, Project, ReleaseNotes, Version, one_line,
-  parse_release_version,
+  type DocumentKind, type Project, type Version, type VersionError, Changelog,
+  GitHubRepository, GleamSource, InvalidVersion, MarkdownDocument, Project,
+  ReleaseNotes, Version, format_one_line, parse_release_version,
 }
 import gleam/dict.{type Dict, keys, new}
 import gleam/list.{contains, filter, find, flatten, sort, try_map}
 import gleam/option.{type Option, None, Some, unwrap}
-import gleam/result.{map_error, replace_error, try}
+import gleam/result.{map_error, try}
 import gleam/string.{compare, join}
 import tom.{
   type GetError, type ParseError, type Toml, KeyAlreadyInUse, NotFound,
@@ -101,11 +102,13 @@ pub type RootPresence {
 /// A file, or a directory that is walked for files of one kind, relative
 /// to the project root.
 pub type CheckedRoot {
+  /// Associate a document kind with its path and origin.
   CheckedRoot(path: String, kind: DocumentKind, presence: RootPresence)
 }
 
 /// Everything the check reads from `gleam.toml`.
 pub type Config {
+  /// Keep package settings together with the roots to inspect.
   Config(
     project: Project,
     roots: List(CheckedRoot),
@@ -229,22 +232,22 @@ pub fn default_roots() -> List(CheckedRoot) {
 /// or a GitHub `repository` is missing, or when a setting in
 /// `[tools.dream_snippets]` is unknown or has the wrong type.
 pub fn parse(gleam_toml: String) -> Result(Config, ConfigError) {
-  use document <- try(tom.parse(gleam_toml) |> map_error(describe_parse_error))
-  use name <- try(required_string(document, ["name"], NameNotFound))
-  use version <- try(required_string(document, ["version"], VersionNotFound))
-  use repository <- try(read_repository(document))
-  use settings <- try(read_settings(document))
-  use badge_guide <- try(read_badge_guide(settings))
-  use release_notes_guide <- try(read_release_notes_guide(settings))
-  use guides <- try(read_path_list(settings, "guides", default_guides))
-  use tested_files <- try(read_path_list(
+  use document <- try(tom.parse(gleam_toml) |> map_error(get_parse_error))
+  use name <- try(require_string(document, ["name"], NameNotFound))
+  use version <- try(require_string(document, ["version"], VersionNotFound))
+  use repository <- try(load_repository(document))
+  use settings <- try(load_settings(document))
+  use badge_guide <- try(load_badge_guide(settings))
+  use release_notes_guide <- try(load_release_notes_guide(settings))
+  use guides <- try(load_path_list(settings, "guides", default_guides))
+  use tested_files <- try(load_path_list(
     settings,
     "tested_files",
     default_tested_files,
   ))
-  use dependencies <- try(read_dependency_names(document))
-  use checked_from_version <- try(read_checked_from_version(settings))
-  use roots <- try(read_roots(settings))
+  use dependencies <- try(load_dependency_names(document))
+  use checked_from_version <- try(load_checked_from_version(settings))
+  use roots <- try(load_roots(settings))
   Ok(Config(
     project: Project(
       name:,
@@ -262,25 +265,46 @@ pub fn parse(gleam_toml: String) -> Result(Config, ConfigError) {
 }
 
 /// Describes why `gleam.toml` cannot be used, in one line (see
-/// `check.one_line`).
+/// `check.format_one_line`).
 ///
 /// ## Examples
 ///
 /// ### Describe a configuration error <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_describe_config_error.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/config.{NameNotFound, describe_error}
+/// import dream_snippets/config.{NameNotFound, format_error}
 ///
 /// pub fn name_not_found_message() -> String {
 ///   // Returns "gleam.toml has no name = \"...\" line before its first [section]"
-///   describe_error(NameNotFound)
+///   format_error(NameNotFound)
 /// }
 /// ```
-pub fn describe_error(error: ConfigError) -> String {
-  one_line(error_text(error))
+pub fn format_error(error: ConfigError) -> String {
+  format_one_line(format_error_detail(error))
 }
 
-fn error_text(error: ConfigError) -> String {
+/// Identify the invalid project setting without formatting the parser error.
+///
+/// ## Example
+///
+/// ### Keep the ConfigError cause <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_config_error_to_error.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+///
+/// ```gleam
+/// import dream_errors.{Invalid}
+/// import dream_snippets/config.{RepeatedKey, config_error_to_error}
+///
+/// pub fn check_repeated_key() -> Bool {
+///   let cause = RepeatedKey("name")
+///   config_error_to_error(cause) == Invalid("Invalid project settings", cause)
+/// }
+/// ```
+pub fn config_error_to_error(
+  cause: ConfigError,
+) -> dream_errors.Error(ConfigError) {
+  Invalid("Invalid project settings", cause)
+}
+
+fn format_error_detail(error: ConfigError) -> String {
   case error {
     InvalidToml(got:, expected:) ->
       gleam_toml_path
@@ -332,23 +356,23 @@ fn error_text(error: ConfigError) -> String {
   }
 }
 
-fn describe_parse_error(error: ParseError) -> ConfigError {
+fn get_parse_error(error: ParseError) -> ConfigError {
   case error {
     Unexpected(got:, expected:) -> InvalidToml(got:, expected:)
     KeyAlreadyInUse(key:) -> RepeatedKey(join(key, "."))
   }
 }
 
-fn required_string(
+fn require_string(
   table: Dict(String, Toml),
   key: List(String),
   missing: ConfigError,
 ) -> Result(String, ConfigError) {
   get_string(table, key)
-  |> map_error(required_error(_, missing))
+  |> map_error(get_required_error(_, missing))
 }
 
-fn required_error(error: GetError, missing: ConfigError) -> ConfigError {
+fn get_required_error(error: GetError, missing: ConfigError) -> ConfigError {
   case error {
     NotFound(key: _) -> missing
     WrongType(key:, expected: _, got:) ->
@@ -356,21 +380,21 @@ fn required_error(error: GetError, missing: ConfigError) -> ConfigError {
   }
 }
 
-fn read_repository(
+fn load_repository(
   document: Dict(String, Toml),
 ) -> Result(check.GitHubRepository, ConfigError) {
-  use repository_type <- try(required_string(
+  use repository_type <- try(require_string(
     document,
     ["repository", "type"],
     RepositoryNotFound,
   ))
   use Nil <- try(require_github(repository_type))
-  use owner <- try(required_string(
+  use owner <- try(require_string(
     document,
     ["repository", "user"],
     RepositoryNotFound,
   ))
-  use name <- try(required_string(
+  use name <- try(require_string(
     document,
     ["repository", "repo"],
     RepositoryNotFound,
@@ -385,12 +409,12 @@ fn require_github(repository_type: String) -> Result(Nil, ConfigError) {
   }
 }
 
-fn read_settings(
+fn load_settings(
   document: Dict(String, Toml),
 ) -> Result(Dict(String, Toml), ConfigError) {
   use found <- try(
     get_table(document, ["tools", "dream_snippets"])
-    |> optional_value(settings_key, "a table"),
+    |> get_optional_value(settings_key, "a table"),
   )
   let settings = unwrap(found, new())
   case find(keys(settings), is_unknown_setting) {
@@ -405,7 +429,7 @@ fn is_unknown_setting(key: String) -> Bool {
 
 /// A value that may be missing: `None` when it is missing, and an error
 /// when it has the wrong type.
-fn optional_value(
+fn get_optional_value(
   found: Result(a, GetError),
   key: String,
   expected: String,
@@ -418,31 +442,31 @@ fn optional_value(
   }
 }
 
-fn optional_string(
+fn get_optional_string(
   settings: Dict(String, Toml),
   key: String,
 ) -> Result(Option(String), ConfigError) {
   get_string(settings, [key])
-  |> optional_value(settings_key <> "." <> key, "a string")
+  |> get_optional_value(settings_key <> "." <> key, "a string")
 }
 
-fn read_badge_guide(
+fn load_badge_guide(
   settings: Dict(String, Toml),
 ) -> Result(String, ConfigError) {
-  use found <- result.map(optional_string(settings, "badge_guide"))
+  use found <- result.map(get_optional_string(settings, "badge_guide"))
   unwrap(found, default_badge_guide)
 }
 
-fn read_release_notes_guide(
+fn load_release_notes_guide(
   settings: Dict(String, Toml),
 ) -> Result(String, ConfigError) {
-  use found <- result.map(optional_string(settings, "release_notes_guide"))
+  use found <- result.map(get_optional_string(settings, "release_notes_guide"))
   unwrap(found, default_release_notes_guide)
 }
 
 /// Reads a setting that is a list of paths, such as `guides`, or its
 /// default when it is not set.
-fn read_path_list(
+fn load_path_list(
   settings: Dict(String, Toml),
   setting: String,
   default: List(String),
@@ -450,60 +474,52 @@ fn read_path_list(
   let key = settings_key <> "." <> setting
   use found <- try(
     get_array(settings, [setting])
-    |> optional_value(key, "an array of strings"),
+    |> get_optional_value(key, "an array of strings"),
   )
   case found {
     None -> Ok(default)
-    Some(items) -> try_map(items, fn(item) { string_item(item, key) })
+    Some(items) -> try_map(items, fn(item) { require_string_item(item, key) })
   }
 }
 
 /// The keys of the `[dependencies]` and `[dev-dependencies]` tables, in
 /// that order. A missing table has no keys.
-fn read_dependency_names(
+fn load_dependency_names(
   document: Dict(String, Toml),
 ) -> Result(List(String), ConfigError) {
   ["dependencies", "dev-dependencies"]
-  |> try_map(fn(table) {
-    get_table(document, [table])
-    |> optional_value(table, "a table")
-    |> result.map(fn(found) {
-      found
-      |> option.map(fn(entries) { sort(keys(entries), compare) })
-      |> unwrap([])
-    })
-  })
+  |> try_map(load_table_names(_, document))
   |> result.map(flatten)
 }
 
-fn string_item(item: Toml, key: String) -> Result(String, ConfigError) {
+fn require_string_item(item: Toml, key: String) -> Result(String, ConfigError) {
   case item {
     tom.String(text) -> Ok(text)
     _ -> Error(RootNotAString(key))
   }
 }
 
-fn read_checked_from_version(
+fn load_checked_from_version(
   settings: Dict(String, Toml),
 ) -> Result(Version, ConfigError) {
-  use found <- try(optional_string(settings, "checked_from_version"))
+  use found <- try(get_optional_string(settings, "checked_from_version"))
   case found {
     None -> Ok(default_checked_from_version)
     Some(text) ->
       parse_release_version(text)
-      |> replace_error(InvalidCheckedFromVersion(text))
+      |> map_error(get_version_error)
   }
 }
 
-fn read_roots(
+fn load_roots(
   settings: Dict(String, Toml),
 ) -> Result(List(CheckedRoot), ConfigError) {
   root_settings
-  |> try_map(fn(setting) { read_root_setting(settings, setting) })
+  |> try_map(fn(setting) { load_root_setting(settings, setting) })
   |> result.map(flatten)
 }
 
-fn read_root_setting(
+fn load_root_setting(
   settings: Dict(String, Toml),
   setting: #(String, DocumentKind),
 ) -> Result(List(CheckedRoot), ConfigError) {
@@ -511,16 +527,16 @@ fn read_root_setting(
   let dotted_key = settings_key <> "." <> key
   use found <- try(
     get_array(settings, [key])
-    |> optional_value(dotted_key, "an array of strings"),
+    |> get_optional_value(dotted_key, "an array of strings"),
   )
   case found {
-    None -> Ok(filter(default_roots(), fn(root) { root.kind == kind }))
+    None -> Ok(filter(default_roots(), is_root_kind(_, kind)))
     Some(items) ->
-      try_map(items, fn(item) { configured_root(item, dotted_key, kind) })
+      try_map(items, fn(item) { build_configured_root(item, dotted_key, kind) })
   }
 }
 
-fn configured_root(
+fn build_configured_root(
   item: Toml,
   key: String,
   kind: DocumentKind,
@@ -529,4 +545,32 @@ fn configured_root(
     tom.String(path) -> Ok(CheckedRoot(path:, kind:, presence: MustExist))
     _ -> Error(RootNotAString(key))
   }
+}
+
+fn sort_entry_names(entries: Dict(String, Toml)) -> List(String) {
+  sort(keys(entries), compare)
+}
+
+fn get_table_names(found: Option(Dict(String, Toml))) -> List(String) {
+  found
+  |> option.map(sort_entry_names)
+  |> unwrap([])
+}
+
+fn load_table_names(
+  table: String,
+  document: Dict(String, Toml),
+) -> Result(List(String), ConfigError) {
+  get_table(document, [table])
+  |> get_optional_value(table, "a table")
+  |> result.map(get_table_names)
+}
+
+fn is_root_kind(root: CheckedRoot, kind: DocumentKind) -> Bool {
+  root.kind == kind
+}
+
+fn get_version_error(error: VersionError) -> ConfigError {
+  let InvalidVersion(value) = error
+  InvalidCheckedFromVersion(value)
 }

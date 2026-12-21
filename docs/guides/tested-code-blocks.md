@@ -112,7 +112,7 @@ A snippet often needs more than the docs want to show: imports, a helper, a seco
 ```gleam
 /// Tells whether a guide has a heading with the anchor.
 pub fn has_anchor(guide: String, anchor: String) -> Bool {
-  contains(heading_anchors(guide), anchor)
+  contains(get_heading_anchors(guide), anchor)
 }
 ```
 
@@ -202,14 +202,14 @@ The anchor is the one GitHub makes for the heading:
 
 So a guide heading with a badge keeps the space before the badge, and its anchor ends with a hyphen: `### Greet a user <a ...>` gets `greet-a-user-`. A heading with two badges, each after a space, gets two hyphens. When two headings get the same anchor, the second one gets `-1` at the end, and the third one gets `-2`.
 
-If you'd rather not count hyphens, ask the check. `check.heading_anchors` gives the anchors of a document in order, with the same rules, and the snippet from [Step 2](#step-2-show-part-of-a-file-with-a-line-range) wraps it:
+If you'd rather not count hyphens, ask the check. `check.get_heading_anchors` gives the anchors of a document in order, with the same rules, and the snippet from [Step 2](#step-2-show-part-of-a-file-with-a-line-range) wraps it:
 
 ### List the anchors of a guide <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_tested_code_blocks_anchor.gleam#L8-L11"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 /// The anchors of the headings of a guide, as GitHub makes them.
 pub fn guide_anchors(guide: String) -> List(String) {
-  heading_anchors(guide)
+  get_heading_anchors(guide)
 }
 ```
 
@@ -280,7 +280,7 @@ pub fn anchors_match_output_file(guide: String) -> Bool {
 }
 ```
 
-The test of this guide asserts that it returns `True` for the example guide, and `False` for another one. So the output block can't drift: a change of `heading_anchors` fails the test, and a change of the file fails the check. The output blocks of all the guides of this package work this way, and their tests compare the output of the check with a file in `test/outputs/`.
+The test of this guide asserts that it returns `True` for the example guide, and `False` for another one. So the output block can't drift: a change of `get_heading_anchors` fails the test, and a change of the file fails the check. The output blocks of all the guides of this package work this way, and their tests compare the output of the check with a file in `test/outputs/`.
 
 ## Step 8: Show packages to add
 
@@ -366,7 +366,7 @@ To check a doc comment from a test, without a whole project, call `check.check_g
 
 **A badge typed from memory.** *Symptom:* `not in the exact format`, and the badge looks right. *Fix:* the check compares the whole badge text, including `align="right"` and `style=flat-square`. Copy it from [Copy a badge](#copy-a-badge).
 
-**A guide badge anchor without the last hyphen.** *Symptom:* `has no heading with that anchor`. *Fix:* a guide heading with a badge ends with a space before the badge, so its anchor ends with `-`. Use `check.heading_anchors` when you're not sure.
+**A guide badge anchor without the last hyphen.** *Symptom:* `has no heading with that anchor`. *Fix:* a guide heading with a badge ends with a space before the badge, so its anchor ends with `-`. Use `check.get_heading_anchors` when you're not sure.
 
 **A guide badge to a guide that shows another snippet.** *Symptom:* `has no tested snippet badge that links to ...`. *Fix:* the guide section must show the same snippet file as the README example. Show the snippet in the guide too, or link the README example to the guide that shows it.
 

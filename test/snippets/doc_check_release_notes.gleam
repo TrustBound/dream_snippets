@@ -4,7 +4,7 @@
 
 import dream_snippets/check.{
   type Report, CheckContext, GitHubRepository, Project, Version,
-  check_release_notes,
+  validate_release_notes,
 }
 import gleam/option.{Some}
 
@@ -46,5 +46,5 @@ pub fn check_my_release_notes() -> Report {
   //   Problem(file, 1, MissingReleaseNotesSection("Community")),
   // ])
   // where file is "releases/release-1.2.0.md"
-  check_release_notes("releases/release-1.2.0.md", notes, context)
+  validate_release_notes("releases/release-1.2.0.md", notes, context)
 }

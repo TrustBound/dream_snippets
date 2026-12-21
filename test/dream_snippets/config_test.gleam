@@ -9,7 +9,7 @@ import dream_snippets/config.{
   CheckedRoot, Config, InvalidCheckedFromVersion, InvalidToml, MayBeMissing,
   MustExist, NameNotFound, RepeatedKey, RepositoryNotFound, RootNotAString,
   UnknownSetting, UnsupportedRepository, VersionNotFound, WrongSettingType,
-  describe_error, parse,
+  format_error, parse,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -405,7 +405,7 @@ fn describe_error_tests() -> UnitNode {
       let text = "name = \"my_app\nversion = \"0.2.0\"\n"
 
       // Act
-      let message = parse(text) |> map_error(describe_error)
+      let message = parse(text) |> map_error(format_error)
 
       // Assert
       message
@@ -431,7 +431,7 @@ fn describe_error_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = map(errors, describe_error)
+      let descriptions = map(errors, format_error)
 
       // Assert
       descriptions

@@ -3,8 +3,8 @@
 //// at the release 0.1.0, tags it with real git, changes it to 0.2.0, and
 //// checks the upgrade guide that the guide shows.
 
-import dream_snippets.{type Output, check_project}
-import dream_snippets/check.{path_digest}
+import dream_snippets.{type Output, validate_project}
+import dream_snippets/check.{get_path_digest}
 import dream_snippets/git.{Git, run}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -127,7 +127,7 @@ pub fn tests() -> TestSuite {
         check_upgrade(
           "wrong_anchor",
           "0.1.0",
-          upgrade_guide("0.1.0", path_digest("src/app.gleam"), diff_lines),
+          upgrade_guide("0.1.0", get_path_digest("src/app.gleam"), diff_lines),
           [],
         )
 
@@ -281,9 +281,9 @@ fn check_upgrade(
     try_each(new_files, fn(file) {
       write(to: directory <> "/" <> file.0, contents: file.1)
     })
-  dream_snippets.output(check_project(directory))
+  dream_snippets.output(validate_project(directory))
 }
 
 fn digest() -> String {
-  path_digest("src/my_app.gleam")
+  get_path_digest("src/my_app.gleam")
 }

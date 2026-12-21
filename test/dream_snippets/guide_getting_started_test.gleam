@@ -155,10 +155,10 @@ const readme_heading =
 /// The code of the snippet without its `////` module comment, as the docs
 /// show it.
 const code =
-  "import gleam/string
+  "import gleam/string.{capitalise}
 
 pub fn greeting(name: String) -> String {
-  \"Hello, \" <> string.capitalise(name) <> \"!\"
+  \"Hello, \" <> capitalise(name) <> \"!\"
 }
 "
 

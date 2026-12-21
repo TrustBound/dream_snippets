@@ -9,19 +9,20 @@
 import dream_snippets/check.{
   AlphanumericIdentifier, BlockDiffers, CheckContext, DiffHunk, DiffLineNotFound,
   EmptyDiffBlock, ForeignLink, GitHubRepository, GitUnavailable, HiddenGleamCode,
-  HunkHeaderNotFound, LineRangePastEnd, MalformedBadge, MalformedDiffBadge,
-  MalformedLineRange, MissingBadgeHeading, MissingDiffBadgeHeading,
-  MissingDiffFileHeader, MissingFile, MissingOldTag, NoDiffForPath,
-  NotCompareLink, NumericIdentifier, OldTestedSourceLine, Problem, Project,
-  ReleaseNotesTitleMismatch, Report, ReversedLineRange, SnippetLink,
+  HunkHeaderNotFound, InvalidVersion, LineRangePastEnd, MalformedBadge,
+  MalformedDiffBadge, MalformedLineRange, MissingBadgeHeading,
+  MissingDiffBadgeHeading, MissingDiffFileHeader, MissingFile, MissingOldTag,
+  NoDiffForPath, NotCompareLink, NumericIdentifier, OldTestedSourceLine, Problem,
+  Project, ReleaseNotesTitleMismatch, Report, ReversedLineRange, SnippetLink,
   UnclosedFence, UnlabelledFence, UnreadableFile, Version, WholeFile,
-  WorkingTree, WrongDiffAnchor, WrongNewTag, WrongTag, changelog_section_name,
-  check_changelog, check_gleam_source, check_markdown, compare_versions,
-  describe_problem, describe_reason, empty_report, is_checked_changelog_section,
-  is_checked_release_notes, is_safe_path, is_safe_tag, looks_like_gleam,
-  parse_compare_link, parse_hunks, parse_line_selection, parse_release_version,
-  parse_snippet_link, path_digest, release_notes_version, repository_url,
-  sort_problems, summary,
+  WorkingTree, WrongDiffAnchor, WrongNewTag, WrongTag, compare_versions,
+  empty_report, format_problem, format_reason, format_repository_url,
+  get_path_digest, is_checked_changelog_section, is_checked_release_notes,
+  is_likely_gleam, is_safe_path, is_safe_tag, parse_changelog_heading,
+  parse_compare_link, parse_hunks, parse_line_selection,
+  parse_release_notes_version, parse_release_version, parse_snippet_link,
+  sort_problems, summary, validate_changelog, validate_gleam_source,
+  validate_markdown,
 }
 import dream_snippets/git.{GitFailed, GitNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -187,7 +188,13 @@ fn precedence_tests() -> UnitNode {
       // Assert
       versions
       |> should
-      |> be_equal([Error(Nil), Error(Nil), Error(Nil), Error(Nil), Error(Nil)])
+      |> be_equal([
+        Error(InvalidVersion("1.0.0-")),
+        Error(InvalidVersion("1.0.0-rc..1")),
+        Error(InvalidVersion("1.0.0-01")),
+        Error(InvalidVersion("1.0.0-rc_1")),
+        Error(InvalidVersion("1.0.0-rc.")),
+      ])
       |> or_fail_with("Each text should not be a version")
     }),
   ])
@@ -200,7 +207,7 @@ fn one_line_tests() -> UnitNode {
       let problem = Problem("docs/a\nb.md", 3, UnclosedFence)
 
       // Act
-      let line = describe_problem(problem, project())
+      let line = format_problem(problem, project())
 
       // Assert
       line
@@ -214,7 +221,7 @@ fn one_line_tests() -> UnitNode {
         ReleaseNotesTitleMismatch(found: "# dream\t3.0.0\r", version: "3.0.0")
 
       // Act
-      let text = describe_reason(reason, project())
+      let text = format_reason(reason, project())
 
       // Assert
       text
@@ -230,7 +237,7 @@ fn one_line_tests() -> UnitNode {
 fn summary_tests() -> UnitNode {
   group("summary", [
     it("uses the singular for 1", fn() {
-      // Act
+      // Arrange
       let report =
         Report(
           blocks_checked: 1,
@@ -291,7 +298,7 @@ fn version_tests() -> UnitNode {
       // Assert
       version
       |> should
-      |> be_equal(Error(Nil))
+      |> be_equal(Error(InvalidVersion("3.0.01")))
       |> or_fail_with("01 is not a version number")
     }),
     it("compares versions by major, minor and patch", fn() {
@@ -306,7 +313,7 @@ fn version_tests() -> UnitNode {
     }),
     it("reads the name of a changelog section", fn() {
       // Act
-      let name = changelog_section_name("## [3.0.0] - 2026-11-20")
+      let name = parse_changelog_heading("## [3.0.0] - 2026-11-20")
 
       // Assert
       name
@@ -488,7 +495,7 @@ fn fence_tests() -> UnitNode {
       ]
 
       // Act
-      let looks = map(lines, looks_like_gleam)
+      let looks = map(lines, is_likely_gleam)
 
       // Assert
       looks
@@ -503,7 +510,7 @@ fn fence_tests() -> UnitNode {
       let source = document(["///// ```gleam", "///// x", "///// ```"])
 
       // Act
-      let report = check_gleam_source("src/a.gleam", source, context())
+      let report = validate_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
@@ -971,7 +978,7 @@ fn more_diff_tests() -> UnitNode {
         )
 
       // Act
-      let report = check_markdown("doc.md", document(lines), failing_diff)
+      let report = validate_markdown("doc.md", document(lines), failing_diff)
 
       // Assert
       report.problems
@@ -1030,7 +1037,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = map(reasons, describe_reason(_, project()))
+      let descriptions = map(reasons, format_reason(_, project()))
 
       // Assert
       descriptions
@@ -1079,7 +1086,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = map(reasons, describe_reason(_, project()))
+      let descriptions = map(reasons, format_reason(_, project()))
 
       // Assert
       descriptions
@@ -1113,7 +1120,7 @@ fn describe_tests() -> UnitNode {
         ]
 
         // Act
-        let descriptions = map(reasons, describe_reason(_, other_project))
+        let descriptions = map(reasons, format_reason(_, other_project))
 
         // Assert
         descriptions
@@ -1133,7 +1140,7 @@ fn describe_tests() -> UnitNode {
         GitHubRepository(owner: "TrustBound", name: "dream_snippets")
 
       // Act
-      let url = repository_url(repository)
+      let url = format_repository_url(repository)
 
       // Assert
       url
@@ -1266,7 +1273,7 @@ fn passing_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check_gleam_source("src/a.gleam", source, context())
+      let report = validate_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
@@ -1295,7 +1302,7 @@ fn passing_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check_gleam_source("src/a.gleam", source, context())
+      let report = validate_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
@@ -1327,7 +1334,7 @@ fn passing_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check_gleam_source("src/a.gleam", source, context())
+      let report = validate_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
@@ -1735,7 +1742,7 @@ fn report_tests() -> UnitNode {
           ]),
         )
       let first =
-        check_markdown(
+        validate_markdown(
           "a.md",
           document(["```gleam", "x", "```", "```gleam", "y", "```"]),
           context(),
@@ -1762,7 +1769,7 @@ fn report_tests() -> UnitNode {
         Problem("docs/a.md", 12, WrongTag(found: "2.5.0", expected: "3.0.0"))
 
       // Act
-      let line = describe_problem(problem, project())
+      let line = format_problem(problem, project())
 
       // Assert
       line
@@ -1937,7 +1944,7 @@ fn diff_failing_tests() -> UnitNode {
         )
       let address =
         "https://github.com/someone/dream/compare/2.4.1...3.0.0#diff-"
-        <> path_digest(diff_path)
+        <> get_path_digest(diff_path)
 
       // Act
       let report =
@@ -1991,7 +1998,7 @@ fn diff_failing_tests() -> UnitNode {
     it("with an anchor that is not the digest of its path", fn() {
       // Arrange
       let heading_line = diff_heading("2.4.1...3.0.0", "src/other.gleam")
-      let expected = "#diff-" <> path_digest(diff_path)
+      let expected = "#diff-" <> get_path_digest(diff_path)
 
       // Act
       let report =
@@ -2164,7 +2171,7 @@ fn diff_failing_tests() -> UnitNode {
         )
 
       // Act
-      let report = check_markdown("doc.md", document(lines), no_git)
+      let report = validate_markdown("doc.md", document(lines), no_git)
 
       // Assert
       report.problems
@@ -2182,7 +2189,7 @@ fn scope_tests() -> UnitNode {
       let path = "releases/release-2.4.1.md"
 
       // Act
-      let version = release_notes_version(path)
+      let version = parse_release_notes_version(path)
 
       // Assert
       version
@@ -2242,7 +2249,7 @@ fn scope_tests() -> UnitNode {
         )
 
       // Act
-      let report = check_changelog("CHANGELOG.md", text, context())
+      let report = validate_changelog("CHANGELOG.md", text, context())
 
       // Assert
       report.problems
@@ -2263,7 +2270,7 @@ fn digest_tests() -> UnitNode {
       let path = "CHANGELOG.md"
 
       // Act
-      let digest = path_digest(path)
+      let digest = get_path_digest(path)
 
       // Assert
       digest

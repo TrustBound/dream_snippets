@@ -4,7 +4,7 @@
 //// exact value or output that the guide shows.
 
 import dream_snippets/check.{
-  CheckContext, Report, Version, check_gleam_source, empty_report,
+  CheckContext, Report, Version, empty_report, validate_gleam_source,
 }
 import dream_snippets/config.{parse}
 import dream_snippets/git.{GitNotFound}
@@ -107,7 +107,7 @@ pub fn tests() -> TestSuite {
         )
 
       // Act
-      let report = check_gleam_source("src/my_app.gleam", source, context)
+      let report = validate_gleam_source("src/my_app.gleam", source, context)
 
       // Assert
       report
@@ -207,7 +207,7 @@ const guide_path = "docs/guides/getting-started.md"
 
 /// The guide of the example project, with one tested block.
 const guide =
-  "# Getting started\n\n### Greet a user <a href=\"https://github.com/me/my_app/blob/0.1.0/test/snippets/guide_getting_started_greeting.gleam\"><img align=\"right\" alt=\"Tested snippet\" src=\"https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square\"></a>\n\n```gleam\nimport gleam/string\n\npub fn greeting(name: String) -> String {\n  \"Hello, \" <> string.capitalise(name) <> \"!\"\n}\n```\n"
+  "# Getting started\n\n### Greet a user <a href=\"https://github.com/me/my_app/blob/0.1.0/test/snippets/guide_getting_started_greeting.gleam\"><img align=\"right\" alt=\"Tested snippet\" src=\"https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square\"></a>\n\n```gleam\nimport gleam/string.{capitalise}\n\npub fn greeting(name: String) -> String {\n  \"Hello, \" <> capitalise(name) <> \"!\"\n}\n```\n"
 
 /// The README of the example project, with a guide badge that links to the
 /// anchor.
@@ -222,5 +222,5 @@ fn readme(anchor: String) -> String {
   <> "#"
   <> anchor
   <> guide_badge_end
-  <> "\n\n```gleam\nimport gleam/string\n\npub fn greeting(name: String) -> String {\n  \"Hello, \" <> string.capitalise(name) <> \"!\"\n}\n```\n"
+  <> "\n\n```gleam\nimport gleam/string.{capitalise}\n\npub fn greeting(name: String) -> String {\n  \"Hello, \" <> capitalise(name) <> \"!\"\n}\n```\n"
 }

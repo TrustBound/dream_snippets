@@ -4,9 +4,9 @@
 //// value that the guide shows.
 
 import dream_snippets.{
-  type CheckError, type Output, MissingRoot, check_project, describe_error,
+  type CheckError, type Output, MissingRoot, format_error, validate_project,
 }
-import dream_snippets/check.{Report, check_markdown, empty_report}
+import dream_snippets/check.{Report, empty_report, validate_markdown}
 import dream_snippets/config.{parse}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -132,7 +132,8 @@ pub fn tests() -> TestSuite {
       let context = context_for(directory, configuration)
 
       // Act
-      let report = check_markdown("docs/guides/usage.md", tested_guide, context)
+      let report =
+        validate_markdown("docs/guides/usage.md", tested_guide, context)
 
       // Assert
       report
@@ -168,7 +169,7 @@ pub fn tests() -> TestSuite {
         ])
 
       // Act
-      let output: Output = dream_snippets.output(check_project(directory))
+      let output: Output = dream_snippets.output(validate_project(directory))
 
       // Assert
       #(printed(output), output.exit_status)
@@ -182,6 +183,6 @@ pub fn tests() -> TestSuite {
 fn result_error_message(result: Result(a, CheckError)) -> String {
   case result {
     Ok(_) -> "no error"
-    Error(error) -> describe_error(error)
+    Error(error) -> format_error(error)
   }
 }

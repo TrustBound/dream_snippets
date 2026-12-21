@@ -4,8 +4,8 @@
 
 import dream_snippets/check.{DiffHunk, parse_hunks}
 import dream_snippets/git.{
-  Git, GitFailed, GitNotFound, describe_error, diff_from_tag, file_at_tag, run,
-  tag_exists,
+  Git, GitFailed, GitNotFound, format_error, get_diff_from_tag, get_tag_status,
+  load_file_at_tag, run,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -39,7 +39,8 @@ fn tag_tests() -> UnitNode {
       let repository = Git(program: "git", directory:)
 
       // Act
-      let found = map(["1.0.0", "0.0.0-not-a-tag"], tag_exists(repository, _))
+      let found =
+        map(["1.0.0", "0.0.0-not-a-tag"], get_tag_status(repository, _))
 
       // Assert
       found
@@ -53,7 +54,7 @@ fn tag_tests() -> UnitNode {
         Git(program: "dream-snippets-no-such-program", directory: ".")
 
       // Act
-      let found = tag_exists(repository, "1.0.0")
+      let found = get_tag_status(repository, "1.0.0")
 
       // Assert
       found
@@ -77,7 +78,7 @@ fn diff_tests() -> UnitNode {
 
       // Act
       let hunks =
-        diff_from_tag(repository, "1.0.0", "src/app.gleam")
+        get_diff_from_tag(repository, "1.0.0", "src/app.gleam")
         |> result.map(parse_hunks)
 
       // Assert
@@ -127,7 +128,7 @@ fn file_at_tag_tests() -> UnitNode {
       let repository = Git(program: "git", directory:)
 
       // Act
-      let found = file_at_tag(repository, "1.0.0", "src/app.gleam")
+      let found = load_file_at_tag(repository, "1.0.0", "src/app.gleam")
 
       // Assert
       found
@@ -146,7 +147,7 @@ fn file_at_tag_tests() -> UnitNode {
 
       // Act
       let found =
-        map(["src/other.gleam", "src", "src/app"], file_at_tag(
+        map(["src/other.gleam", "src", "src/app"], load_file_at_tag(
           repository,
           "1.0.0",
           _,
@@ -164,7 +165,7 @@ fn file_at_tag_tests() -> UnitNode {
         Git(program: "dream-snippets-no-such-program", directory: ".")
 
       // Act
-      let found = file_at_tag(repository, "1.0.0", "src/app.gleam")
+      let found = load_file_at_tag(repository, "1.0.0", "src/app.gleam")
 
       // Assert
       found
@@ -182,7 +183,7 @@ fn describe_tests() -> UnitNode {
       let errors = [GitNotFound, GitFailed(status: 128, output: "x")]
 
       // Act
-      let descriptions = map(errors, describe_error)
+      let descriptions = map(errors, format_error)
 
       // Assert
       descriptions

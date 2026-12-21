@@ -6,8 +6,8 @@
 //// module and the snippet change at each release, so a block of the 0.2.0
 //// docs is only the same as the files at the tag 0.2.0.
 
-import dream_snippets.{type Output, Output, check_project}
-import dream_snippets/check.{path_digest}
+import dream_snippets.{type Output, Output, validate_project}
+import dream_snippets/check.{get_path_digest}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
@@ -119,7 +119,7 @@ fn diff_heading(range: String) -> String {
   "### The change <a href=\"https://github.com/me/my_app/compare/"
   <> range
   <> "#diff-"
-  <> path_digest("src/my_app.gleam")
+  <> get_path_digest("src/my_app.gleam")
   <> diff_badge_end
 }
 
@@ -220,7 +220,7 @@ fn check_history(
         docs,
       ),
     )
-  dream_snippets.output(check_project(directory))
+  dream_snippets.output(validate_project(directory))
 }
 
 fn write_files(

@@ -22,19 +22,22 @@
 //// The rules are in `dream_snippets/check`. The settings, read from the
 //// `gleam.toml` of the project, are in `dream_snippets/config`.
 
+import dream_errors.{Failed, Invalid, NotFound}
 import dream_snippets/check.{
   type CheckContext, type DocumentKind, type Project, type Report, type Version,
-  Changelog, CheckContext, GleamSource, MarkdownDocument, MisnamedReleaseNotes,
-  Problem, ReleaseNotes, Report, add_report, check_changelog, check_gleam_source,
-  check_markdown, check_readme, describe_problem, empty_report,
-  is_checked_release_notes, one_line, release_notes_version, sort_problems,
+  Changelog, CheckContext, GleamSource, InvalidReleasePath, MarkdownDocument,
+  MisnamedReleaseNotes, Problem, ReleaseNotes, Report, add_report, empty_report,
+  format_one_line, format_problem, is_checked_release_notes,
+  parse_release_notes_version, sort_problems, validate_changelog,
+  validate_gleam_source, validate_markdown, validate_readme,
 }
 import dream_snippets/config.{
   type CheckedRoot, type Config, type ConfigError, MayBeMissing, MustExist,
   gleam_toml_path, parse,
 }
 import dream_snippets/git.{
-  Git, diff_between_tags, diff_from_tag, file_at_tag, tag_exists,
+  Git, get_diff_between_tags, get_diff_from_tag, get_tag_status,
+  load_file_at_tag,
 }
 import gleam/int.{min}
 import gleam/io.{println, println_error}
@@ -43,7 +46,9 @@ import gleam/list.{
 }
 import gleam/result
 import gleam/string.{compare, ends_with}
-import simplifile.{type FileError, read, read_directory}
+import simplifile.{
+  type FileError, describe_error, is_directory, read, read_directory,
+}
 
 /// Directory names that are never walked inside a checked root. They hold
 /// build output and downloaded dependencies (for example
@@ -70,11 +75,13 @@ pub type CheckError {
 /// The result of checking a project: the project, the report of all its
 /// documents, and the number of files that were checked.
 pub type ProjectReport {
+  /// Pair the project settings with the combined report and document count.
   ProjectReport(project: Project, report: Report, file_count: Int)
 }
 
 /// What the command prints, and the status it stops with.
 pub type Output {
+  /// Keep regular messages separate from diagnostic text and the exit status.
   Output(
     standard_output: List(String),
     standard_error: List(String),
@@ -100,22 +107,11 @@ pub type Output {
 /// }
 /// ```
 pub fn main() -> Nil {
-  let result = output(check_project("."))
+  let result = output(validate_project("."))
   each(result.standard_output, println)
   each(result.standard_error, println_error)
   exit(result.exit_status)
 }
-
-fn exit(status: Int) -> Nil {
-  case status {
-    0 -> Nil
-    // coverage:ignore halting stops the test run, so no test can run it
-    _ -> halt(status)
-  }
-}
-
-@external(erlang, "erlang", "halt")
-fn halt(status: Int) -> Nil
 
 /// Checks every document of a project.
 ///
@@ -138,10 +134,10 @@ fn halt(status: Int) -> Nil
 /// ### Check a project and print its summary <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_project.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets.{check_project}
+/// import dream_snippets.{validate_project}
 ///
 /// pub fn summary_of(directory: String) -> List(String) {
-///   let output = dream_snippets.output(check_project(directory))
+///   let output = dream_snippets.output(validate_project(directory))
 ///   output.standard_output
 /// }
 /// ```
@@ -151,27 +147,29 @@ fn halt(status: Int) -> Nil
 /// `InvalidConfig` when `gleam.toml` cannot be used, `MissingRoot` when a
 /// configured root does not exist, and `ListFailed` or `ReadFailed` when a
 /// path cannot be listed or read.
-pub fn check_project(directory: String) -> Result(ProjectReport, CheckError) {
-  use gleam_toml <- result.try(read_document(directory, gleam_toml_path))
+pub fn validate_project(
+  directory: String,
+) -> Result(ProjectReport, CheckError) {
+  use gleam_toml <- result.try(load_document(directory, gleam_toml_path))
   use configuration <- result.try(
     parse(gleam_toml) |> result.map_error(InvalidConfig),
   )
-  use files <- result.try(list_checked_files(directory, configuration))
+  use files <- result.try(find_checked_files(directory, configuration))
   let repository = Git(program: "git", directory:)
   let context =
     CheckContext(
       project: configuration.project,
       checked_from_version: configuration.checked_from_version,
-      read_source: fn(path) { read(join(directory, path)) },
-      tag_exists: fn(tag) { tag_exists(repository, tag) },
-      diff_from_tag: fn(tag, path) { diff_from_tag(repository, tag, path) },
+      read_source: load_source_file(_, directory),
+      tag_exists: fn(tag) { get_tag_status(repository, tag) },
+      diff_from_tag: fn(tag, path) { get_diff_from_tag(repository, tag, path) },
       diff_between_tags: fn(old_tag, new_tag, path) {
-        diff_between_tags(repository, old_tag, new_tag, path)
+        get_diff_between_tags(repository, old_tag, new_tag, path)
       },
-      file_at_tag: fn(tag, path) { file_at_tag(repository, tag, path) },
+      file_at_tag: fn(tag, path) { load_file_at_tag(repository, tag, path) },
     )
   use reports <- result.try(
-    try_map(files, fn(file) { check_file(directory, file, context) }),
+    try_map(files, fn(file) { validate_file(directory, file, context) }),
   )
   Ok(ProjectReport(
     project: configuration.project,
@@ -180,11 +178,11 @@ pub fn check_project(directory: String) -> Result(ProjectReport, CheckError) {
   ))
 }
 
-/// Turns the result of `check_project` into what the command prints and
+/// Turns the result of `validate_project` into what the command prints and
 /// its exit status.
 ///
 /// For a report, the standard output is one line for each problem (see
-/// `check.describe_problem`), sorted by file and line, then the summary
+/// `check.format_problem`), sorted by file and line, then the summary
 /// line (see `check.summary`). The exit status is 0 with no problems and 1
 /// otherwise. For an error, the standard error is one line,
 /// `error: <description>`, and the exit status is 1.
@@ -213,17 +211,72 @@ pub fn output(result: Result(ProjectReport, CheckError)) -> Output {
     Error(error) ->
       Output(
         standard_output: [],
-        standard_error: ["error: " <> describe_error(error)],
+        standard_error: ["error: " <> format_error(error)],
         exit_status: 1,
       )
   }
 }
 
+/// Describes an error that stops the check, in one line (see
+/// `check.format_one_line`).
+///
+/// ## Examples
+///
+/// ### Describe an error that stops the check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_describe_check_error.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+///
+/// ```gleam
+/// import dream_snippets.{MissingRoot, format_error}
+///
+/// pub fn missing_root_message() -> String {
+///   // Returns "examples is set in [tools.dream_snippets] in gleam.toml, but it does not exist"
+///   format_error(MissingRoot("examples"))
+/// }
+/// ```
+pub fn format_error(error: CheckError) -> String {
+  format_one_line(format_error_detail(error))
+}
+
+/// Distinguish a missing document root from unreadable files or invalid settings.
+///
+/// ## Example
+///
+/// ### Keep the CheckError cause <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_error_to_error.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+///
+/// ```gleam
+/// import dream_errors.{NotFound}
+/// import dream_snippets.{MissingRoot, check_error_to_error}
+///
+/// pub fn check_missing_root() -> Bool {
+///   let cause = MissingRoot("docs")
+///   check_error_to_error(cause) == NotFound("Missing document root", cause)
+/// }
+/// ```
+pub fn check_error_to_error(
+  cause: CheckError,
+) -> dream_errors.Error(CheckError) {
+  case cause {
+    InvalidConfig(_) -> Invalid("Invalid project settings", cause)
+    MissingRoot(_) -> NotFound("Missing document root", cause)
+    ListFailed(..) | ReadFailed(..) ->
+      Failed("Cannot read project files", cause)
+  }
+}
+
+fn exit(status: Int) -> Nil {
+  case status {
+    0 -> Nil
+    _ -> halt(status)
+  }
+}
+
+@external(erlang, "erlang", "halt")
+fn halt(status: Int) -> Nil
+
 fn report_output(project_report: ProjectReport) -> Output {
   let ProjectReport(project:, report:, file_count:) = project_report
   let problems = sort_problems(report.problems)
   let problem_lines =
-    map(problems, fn(problem) { describe_problem(problem, project) })
+    map(problems, fn(problem) { format_problem(problem, project) })
   let summary = check.summary(report, file_count)
   Output(
     standard_output: append(problem_lines, [summary]),
@@ -232,32 +285,13 @@ fn report_output(project_report: ProjectReport) -> Output {
   )
 }
 
-/// Describes an error that stops the check, in one line (see
-/// `check.one_line`).
-///
-/// ## Examples
-///
-/// ### Describe an error that stops the check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_describe_check_error.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
-///
-/// ```gleam
-/// import dream_snippets.{MissingRoot, describe_error}
-///
-/// pub fn missing_root_message() -> String {
-///   // Returns "examples is set in [tools.dream_snippets] in gleam.toml, but it does not exist"
-///   describe_error(MissingRoot("examples"))
-/// }
-/// ```
-pub fn describe_error(error: CheckError) -> String {
-  one_line(error_text(error))
-}
-
-fn error_text(error: CheckError) -> String {
+fn format_error_detail(error: CheckError) -> String {
   case error {
-    InvalidConfig(error:) -> config.describe_error(error)
+    InvalidConfig(error:) -> config.format_error(error)
     ListFailed(path:, reason:) ->
-      "Cannot list " <> path <> ": " <> simplifile.describe_error(reason)
+      "Cannot list " <> path <> ": " <> describe_error(reason)
     ReadFailed(path:, reason:) ->
-      "Cannot read " <> path <> ": " <> simplifile.describe_error(reason)
+      "Cannot read " <> path <> ": " <> describe_error(reason)
     MissingRoot(path:) ->
       path
       <> " is set in [tools.dream_snippets] in gleam.toml, but it does not exist"
@@ -268,55 +302,50 @@ fn join(directory: String, path: String) -> String {
   directory <> "/" <> path
 }
 
-fn read_document(
+fn load_document(
   directory: String,
   path: String,
 ) -> Result(String, CheckError) {
-  read(join(directory, path))
+  load_source_file(path, directory)
   |> result.map_error(ReadFailed(path, _))
 }
 
-fn check_file(
+fn validate_file(
   directory: String,
   file: #(String, DocumentKind),
   context: CheckContext,
 ) -> Result(Report, CheckError) {
   let #(path, kind) = file
-  use text <- result.map(read_document(directory, path))
-  case kind {
-    MarkdownDocument -> check_markdown_file(path, text, context)
-    ReleaseNotes -> check_release_notes(path, text, context)
-    Changelog -> check_changelog(path, text, context)
-    GleamSource -> check_gleam_source(path, text, context)
-  }
+  use text <- result.map(load_document(directory, path))
+  validate_document(kind, path, text, context)
 }
 
 /// Checks a Markdown document. The root README also has the guide badge
-/// rules (see `check.check_readme`).
-fn check_markdown_file(
+/// rules (see `check.validate_readme`).
+fn validate_markdown_file(
   path: String,
   text: String,
   context: CheckContext,
 ) -> Report {
   case path == readme_path {
-    True -> check_readme(path, text, context)
-    False -> check_markdown(path, text, context)
+    True -> validate_readme(path, text, context)
+    False -> validate_markdown(path, text, context)
   }
 }
 
 /// Checks the code blocks of release notes, and that they follow the
 /// release notes template. A file whose name is not `release-<version>.md`
 /// gets only one problem at line 1, because its version is not known.
-fn check_release_notes(
+fn validate_release_notes(
   path: String,
   text: String,
   context: CheckContext,
 ) -> Report {
-  case release_notes_version(path) {
-    Ok(_version) -> check.check_release_notes(path, text, context)
-    Error(Nil) ->
+  case parse_release_notes_version(path) {
+    Ok(_version) -> check.validate_release_notes(path, text, context)
+    Error(InvalidReleasePath(file)) ->
       Report(..empty_report(), problems: [
-        Problem(file: path, line: 1, reason: MisnamedReleaseNotes),
+        Problem(file:, line: 1, reason: MisnamedReleaseNotes),
       ])
   }
 }
@@ -325,35 +354,35 @@ fn check_release_notes(
 // Files
 // ---------------------------------------------------------------------------
 
-fn list_checked_files(
+fn find_checked_files(
   directory: String,
   configuration: Config,
 ) -> Result(List(#(String, DocumentKind)), CheckError) {
   configuration.roots
   |> try_map(fn(root) {
-    list_root_files(directory, root, configuration.checked_from_version)
+    find_root_files(directory, root, configuration.checked_from_version)
   })
   |> result.map(flatten)
 }
 
-fn list_root_files(
+fn find_root_files(
   directory: String,
   root: CheckedRoot,
   checked_from_version: Version,
 ) -> Result(List(#(String, DocumentKind)), CheckError) {
-  use is_directory <- result.try(is_directory(directory, root.path))
-  case is_directory {
+  use directory_found <- result.try(load_directory_status(directory, root.path))
+  case directory_found {
     True ->
       walk_directory(directory, root.path, root.kind, checked_from_version)
-    False -> list_root_file(directory, root, checked_from_version)
+    False -> find_root_file(directory, root, checked_from_version)
   }
 }
 
 /// A root that is a file. A release notes file follows the rules of a file
 /// in a directory root: it is skipped when its version is before
 /// `checked_from_version`. It is kept when its name has no version, so that
-/// `check_release_notes` reports the name.
-fn list_root_file(
+/// `validate_release_notes` reports the name.
+fn find_root_file(
   directory: String,
   root: CheckedRoot,
   checked_from_version: Version,
@@ -362,31 +391,25 @@ fn list_root_file(
     simplifile.is_file(join(directory, root.path))
     |> result.map_error(ListFailed(root.path, _)),
   )
-  case is_file, root.presence {
-    True, _ -> Ok(keep_root_file(root, checked_from_version))
-    False, MayBeMissing -> Ok([])
-    False, MustExist -> Error(MissingRoot(root.path))
-  }
+  find_configured_files(is_file, root, checked_from_version)
 }
 
-fn keep_root_file(
+fn find_root_documents(
   root: CheckedRoot,
   checked_from_version: Version,
 ) -> List(#(String, DocumentKind)) {
-  let in_scope = case root.kind {
-    ReleaseNotes ->
-      release_notes_version(root.path) == Error(Nil)
-      || is_checked_release_notes(root.path, checked_from_version)
-    MarkdownDocument | GleamSource | Changelog -> True
-  }
+  let in_scope = is_root_in_scope(root, checked_from_version)
   case in_scope {
     True -> [#(root.path, root.kind)]
     False -> []
   }
 }
 
-fn is_directory(directory: String, path: String) -> Result(Bool, CheckError) {
-  simplifile.is_directory(join(directory, path))
+fn load_directory_status(
+  directory: String,
+  path: String,
+) -> Result(Bool, CheckError) {
+  is_directory(join(directory, path))
   |> result.map_error(ListFailed(path, _))
 }
 
@@ -401,11 +424,9 @@ fn walk_directory(
     |> result.map_error(ListFailed(path, _)),
   )
   names
-  |> filter(fn(name) { !contains(skipped_directory_names, name) })
+  |> filter(is_checked_entry)
   |> sort(compare)
-  |> try_map(fn(name) {
-    walk_entry(directory, join(path, name), kind, checked_from_version)
-  })
+  |> try_map(walk_child(_, directory, path, kind, checked_from_version))
   |> result.map(flatten)
 }
 
@@ -415,31 +436,103 @@ fn walk_entry(
   kind: DocumentKind,
   checked_from_version: Version,
 ) -> Result(List(#(String, DocumentKind)), CheckError) {
-  use is_directory <- result.try(is_directory(directory, path))
-  case is_directory {
+  use directory_found <- result.try(load_directory_status(directory, path))
+  case directory_found {
     True -> walk_directory(directory, path, kind, checked_from_version)
-    False -> Ok(keep_if_kind(path, kind, checked_from_version))
+    False -> Ok(find_documents_of_kind(path, kind, checked_from_version))
   }
 }
 
-fn keep_if_kind(
+fn find_documents_of_kind(
   path: String,
   kind: DocumentKind,
   checked_from_version: Version,
 ) -> List(#(String, DocumentKind)) {
-  let in_scope = case kind {
-    ReleaseNotes -> is_checked_release_notes(path, checked_from_version)
-    MarkdownDocument | GleamSource | Changelog -> True
-  }
-  case ends_with(path, file_extension(kind)) && in_scope {
+  let in_scope = is_document_in_scope(kind, path, checked_from_version)
+  case has_document_extension(path, kind, in_scope) {
     True -> [#(path, kind)]
     False -> []
   }
 }
 
-fn file_extension(kind: DocumentKind) -> String {
+fn get_file_extension(kind: DocumentKind) -> String {
   case kind {
     MarkdownDocument | ReleaseNotes | Changelog -> ".md"
     GleamSource -> ".gleam"
   }
+}
+
+fn load_source_file(
+  path: String,
+  directory: String,
+) -> Result(String, FileError) {
+  read(join(directory, path))
+}
+
+fn is_checked_entry(name: String) -> Bool {
+  !contains(skipped_directory_names, name)
+}
+
+fn walk_child(
+  name: String,
+  directory: String,
+  path: String,
+  kind: DocumentKind,
+  checked_from_version: Version,
+) -> Result(List(#(String, DocumentKind)), CheckError) {
+  walk_entry(directory, join(path, name), kind, checked_from_version)
+}
+
+fn validate_document(
+  kind: DocumentKind,
+  path: String,
+  text: String,
+  context: CheckContext,
+) -> Report {
+  case kind {
+    MarkdownDocument -> validate_markdown_file(path, text, context)
+    ReleaseNotes -> validate_release_notes(path, text, context)
+    Changelog -> validate_changelog(path, text, context)
+    GleamSource -> validate_gleam_source(path, text, context)
+  }
+}
+
+fn find_configured_files(
+  is_file: Bool,
+  root: CheckedRoot,
+  checked_from_version: Version,
+) -> Result(List(#(String, DocumentKind)), CheckError) {
+  case is_file, root.presence {
+    True, _ -> Ok(find_root_documents(root, checked_from_version))
+    False, MayBeMissing -> Ok([])
+    False, MustExist -> Error(MissingRoot(root.path))
+  }
+}
+
+fn is_root_in_scope(root: CheckedRoot, checked_from_version: Version) -> Bool {
+  case root.kind {
+    ReleaseNotes ->
+      result.is_error(parse_release_notes_version(root.path))
+      || is_checked_release_notes(root.path, checked_from_version)
+    MarkdownDocument | GleamSource | Changelog -> True
+  }
+}
+
+fn is_document_in_scope(
+  kind: DocumentKind,
+  path: String,
+  checked_from_version: Version,
+) -> Bool {
+  case kind {
+    ReleaseNotes -> is_checked_release_notes(path, checked_from_version)
+    MarkdownDocument | GleamSource | Changelog -> True
+  }
+}
+
+fn has_document_extension(
+  path: String,
+  kind: DocumentKind,
+  in_scope: Bool,
+) -> Bool {
+  ends_with(path, get_file_extension(kind)) && in_scope
 }

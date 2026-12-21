@@ -218,7 +218,7 @@ docs/guides/getting-started.md:3: this heading has a guide badge, but only READM
 - **`must link to a .md file under docs/guides`.** The guide isn't in a guide directory. *Fix:* move the guide into `docs/guides`, or set `guides` to the directories that hold your guides.
 - **`has no #<anchor>`.** The link names the guide but not the section. *Fix:* add `#` and the anchor of the guide heading that shows the example.
 - **`the guide badge links to ..., which is not a file`.** The guide was renamed or moved. *Fix:* fix the path.
-- **`has no heading with that anchor`.** Usually the last hyphen is missing: a guide heading with a badge has an anchor that ends with `-`, as in `#greet-a-user-`. *Fix:* use the anchor that `check.heading_anchors` gives for the guide.
+- **`has no heading with that anchor`.** Usually the last hyphen is missing: a guide heading with a badge has an anchor that ends with `-`, as in `#greet-a-user-`. *Fix:* use the anchor that `check.get_heading_anchors` gives for the guide.
 - **`has no tested snippet badge that links to`.** The guide doesn't show the README example. *Fix:* show the same snippet file in the guide, with any line range, or link the README example to the guide that shows it.
 - **`the guide badge must name its guide`.** The alt text or the title of the guide badge is not `Guide: ` and the title of the guide. The badge of an earlier version has the alt text `Guide` and no title. *Fix:* copy the expected text from the message into both the `alt` and the `title` of the badge. The title of the guide is the text of its first `# ` line.
 - **`has no "# " title line`.** The guide has no title, so the badge cannot name it. *Fix:* start the guide with a `# ` title line.
@@ -351,7 +351,7 @@ error: Cannot list docs: Permission denied
 
 The fastest way to see these messages is in your own test run. [Use it from Gleam](https://github.com/TrustBound/dream_snippets/blob/main/docs/guides/use-from-gleam.md#step-2-fail-your-tests-when-the-docs-are-wrong) shows a one-line test that fails `gleam test` with the same lines the command prints.
 
-Every message on this page is the real text. The tests of this guide build each problem, describe it with `check.describe_problem` as the command does, and assert the exact lines shown here.
+Every message on this page is the real text. The tests of this guide build each problem, describe it with `check.format_problem` as the command does, and assert the exact lines shown here.
 
 ## Common pitfalls
 

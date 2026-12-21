@@ -4,7 +4,7 @@
 //// of it in the example project `my_app` 0.2.0, and assert the exact
 //// output that the guide shows.
 
-import dream_snippets.{type Output, check_project}
+import dream_snippets.{type Output, validate_project}
 import dream_snippets/check.{MissingReleaseNotesSection, Problem}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -192,7 +192,7 @@ fn check_old_notes(name: String, tag: String) -> Output {
     <> "https://github.com/me/my_app/blob/0.1.0/"
     <> greeting_path
     <> snippet_badge_end
-    <> "\n\n```gleam\nimport gleam/string\n\npub fn greeting(name: String) -> String {\n  \"Hello, \" <> string.capitalise(name) <> \"!\"\n}\n```\n\n## Testing\n\n## Installing\n\n## Documentation\n\n## Community\n"
+    <> "\n\n```gleam\nimport gleam/string.{capitalise}\n\npub fn greeting(name: String) -> String {\n  \"Hello, \" <> capitalise(name) <> \"!\"\n}\n```\n\n## Testing\n\n## Installing\n\n## Documentation\n\n## Community\n"
   let assert Ok(directory) =
     write_project("guide_" <> name, [
       #("gleam.toml", string.replace(gleam_toml, "0.2.0", "0.1.0")),
@@ -208,5 +208,5 @@ fn check_old_notes(name: String, tag: String) -> Output {
       to: directory <> "/" <> greeting_path,
       contents: string.replace(greeting, "Hello, ", "Hi, "),
     )
-  dream_snippets.output(check_project(directory))
+  dream_snippets.output(validate_project(directory))
 }

@@ -3,14 +3,15 @@
 //// `build/fixtures/`.
 
 import dream_snippets.{
-  InvalidConfig, ListFailed, MissingRoot, Output, ReadFailed, check_project,
-  describe_error, main, output,
+  InvalidConfig, ListFailed, MissingRoot, Output, ReadFailed, format_error, main,
+  output, validate_project,
 }
-import dream_snippets/check.{path_digest}
+import dream_snippets/check.{get_path_digest}
 import dream_snippets/config.{VersionNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
+import dream_test/vm.{Halted, new, run}
 import fixtures/project.{commit_and_tag, write_project}
 import gleam/list.{map}
 import gleam/result
@@ -69,8 +70,47 @@ pub fn tests() -> TestSuite {
   ])
 }
 
+/// Entry point for a VM that can halt without stopping the test runner.
+pub fn run_command(_input: Nil) -> Nil {
+  main()
+}
+
 fn check_project_tests() -> UnitNode {
-  group("check_project", [
+  group("validate_project", [
+    it("reads a badge from a configured example folder outside test", fn() {
+      // Arrange
+      let example = "status = ready"
+      let guide =
+        "# Example\n\n### Status <a href=\"https://github.com/me/app/blob/1.1.0/examples/inputs/status.ini"
+        <> snippet_badge_end
+        <> "\n\n```ini\n"
+        <> example
+        <> "\n```\n"
+      let assert Ok(directory) =
+        write_project("external_example", [
+          #(
+            "gleam.toml",
+            project_toml <> "tested_files = [\"examples/inputs\"]\n",
+          ),
+          #("docs/guides/status.md", guide),
+          #("examples/inputs/status.ini", example <> "\n"),
+        ])
+
+      // Act
+      let report = output(validate_project(directory))
+
+      // Assert
+      report
+      |> should
+      |> be_equal(Output(
+        standard_output: [
+          "0 blocks and 0 diff blocks checked in 1 file, 0 problems; 1 file block, 0 command blocks and 0 output blocks checked; 0 illustration blocks",
+        ],
+        standard_error: [],
+        exit_status: 0,
+      ))
+      |> or_fail_with("The proof should come from the configured folder")
+    }),
     it("checks every kind of root, and skips what is out of scope", fn() {
       // Arrange
       let readme =
@@ -79,7 +119,7 @@ fn check_project_tests() -> UnitNode {
         <> " <a href=\"https://github.com/me/app/blob/1.1.0/docs/guides/hello.md#hello-"
         <> guide_badge_end
         <> "\n\n```gleam\npub fn hello() {\n  \"hi\"\n}\n```\n\n#### Rename <a href=\"https://github.com/me/app/compare/1.0.0...1.1.0#diff-"
-        <> path_digest("src/app.gleam")
+        <> get_path_digest("src/app.gleam")
         <> diff_badge_end
         <> "\n\n```diff\n--- a/src/app.gleam\n+++ b/src/app.gleam\n-  \"old\"\n+  \"new\"\n```\n"
       let untested = "```gleam\nx\n```\n"
@@ -107,7 +147,7 @@ fn check_project_tests() -> UnitNode {
         write(to: directory <> "/src/app.gleam", contents: new_app)
 
       // Act
-      let result = output(check_project(directory))
+      let result = output(validate_project(directory))
 
       // Assert
       result
@@ -138,7 +178,7 @@ fn check_project_tests() -> UnitNode {
         write(to: directory <> "/src/app.gleam", contents: new_app)
 
       // Act
-      let result = output(check_project(directory))
+      let result = output(validate_project(directory))
 
       // Assert
       result
@@ -163,7 +203,7 @@ fn check_project_tests() -> UnitNode {
         ])
 
       // Act
-      let result = output(check_project(directory))
+      let result = output(validate_project(directory))
 
       // Assert
       result
@@ -195,7 +235,7 @@ fn check_project_tests() -> UnitNode {
           ])
 
         // Act
-        let result = output(check_project(directory))
+        let result = output(validate_project(directory))
 
         // Assert
         result
@@ -227,7 +267,9 @@ fn check_project_tests() -> UnitNode {
 
       // Act
       let result =
-        result.map(written, fn(directory) { output(check_project(directory)) })
+        result.map(written, fn(directory) {
+          output(validate_project(directory))
+        })
 
       // Assert
       result
@@ -256,7 +298,9 @@ fn check_project_tests() -> UnitNode {
 
       // Act
       let result =
-        result.map(written, fn(directory) { output(check_project(directory)) })
+        result.map(written, fn(directory) {
+          output(validate_project(directory))
+        })
 
       // Assert
       result
@@ -286,7 +330,9 @@ fn check_project_tests() -> UnitNode {
 
         // Act
         let result =
-          result.map(written, fn(directory) { output(check_project(directory)) })
+          result.map(written, fn(directory) {
+            output(validate_project(directory))
+          })
 
         // Assert
         result
@@ -320,7 +366,7 @@ fn check_project_tests() -> UnitNode {
           ])
 
         // Act
-        let result = output(check_project(directory))
+        let result = output(validate_project(directory))
 
         // Assert
         result
@@ -350,7 +396,7 @@ fn check_project_error_tests() -> UnitNode {
         write_project("project_no_toml", [#("README.md", "Text.\n")])
 
       // Act
-      let result = check_project(directory)
+      let result = validate_project(directory)
 
       // Assert
       result
@@ -366,7 +412,7 @@ fn check_project_error_tests() -> UnitNode {
         ])
 
       // Act
-      let result = check_project(directory)
+      let result = validate_project(directory)
 
       // Assert
       result
@@ -386,7 +432,7 @@ fn check_project_error_tests() -> UnitNode {
         ])
 
       // Act
-      let result = check_project(directory)
+      let result = validate_project(directory)
 
       // Assert
       result
@@ -403,7 +449,7 @@ fn check_project_error_tests() -> UnitNode {
         ])
 
       // Act
-      let result = check_project(directory)
+      let result = validate_project(directory)
 
       // Assert
       result
@@ -422,7 +468,7 @@ fn check_project_error_tests() -> UnitNode {
         set_permissions_octal(directory <> "/README.md", 0o000)
 
       // Act
-      let result = check_project(directory)
+      let result = validate_project(directory)
 
       // Assert
       result
@@ -464,7 +510,7 @@ fn output_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = map(errors, describe_error)
+      let descriptions = map(errors, format_error)
 
       // Assert
       descriptions
@@ -482,6 +528,25 @@ fn output_tests() -> UnitNode {
 
 fn main_tests() -> UnitNode {
   group("main", [
+    it("exits with status 1 for a missing badge", fn() {
+      // Arrange
+      let assert Ok(folder) =
+        write_project("bad_cli_badge", [
+          #("gleam.toml", project_toml),
+          #("README.md", "```gleam\nx\n```\n"),
+        ])
+
+      // Act
+      let outcome =
+        new() |> vm.directory(folder) |> run(main: run_command, input: Nil)
+
+      // Assert
+      outcome
+      |> result.map(fn(ended) { #(ended.ending, ended.exit_code) })
+      |> should
+      |> be_equal(Ok(#(Halted, 1)))
+      |> or_fail_with("A bad example should stop the command with status 1")
+    }),
     it("checks this package and returns when there is no problem", fn() {
       // Act
       let result = main()

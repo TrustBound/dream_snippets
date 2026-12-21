@@ -8,8 +8,9 @@ import dream_snippets/check.{
   MalformedLineRange, MalformedOldCodeBadge, MissingFileAtTag, MissingOldTag,
   NotAnOlderRelease, OldCodeBadgeWithOtherBadge, OldCodeDiffers,
   OldCodeNotAllowed, Problem, Report, SnippetLink, UnsafeOldCodeLink,
-  check_changelog, check_gleam_source, check_markdown, check_readme,
-  check_release_notes, describe_reason, empty_report, parse_old_code_heading,
+  empty_report, format_reason, parse_old_code_heading, validate_changelog,
+  validate_gleam_source, validate_markdown, validate_readme,
+  validate_release_notes,
 }
 import dream_snippets/git.{GitFailed, GitNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -65,7 +66,7 @@ pub fn tests() -> TestSuite {
 
 /// Checks the lines as a guide with the fake context.
 fn check_guide(lines: List(String)) -> List(Problem) {
-  check_markdown(guide_file, document(lines), context()).problems
+  validate_markdown(guide_file, document(lines), context()).problems
 }
 
 fn passing_tests() -> UnitNode {
@@ -75,7 +76,7 @@ fn passing_tests() -> UnitNode {
       let lines = gleam_document(old_code_heading(old_code_path), old_lines)
 
       // Act
-      let report = check_markdown(guide_file, document(lines), context())
+      let report = validate_markdown(guide_file, document(lines), context())
 
       // Assert
       report
@@ -117,7 +118,7 @@ fn passing_tests() -> UnitNode {
 
       // Act
       let report =
-        check_release_notes("releases/release-3.0.0.md", notes, context())
+        validate_release_notes("releases/release-3.0.0.md", notes, context())
 
       // Assert
       report
@@ -144,7 +145,7 @@ fn passing_tests() -> UnitNode {
 
       // Act
       let problems =
-        check_markdown(guide_file, document(lines), with_tag).problems
+        validate_markdown(guide_file, document(lines), with_tag).problems
 
       // Assert
       problems
@@ -162,7 +163,7 @@ fn passing_tests() -> UnitNode {
 
       // Act
       let problems =
-        check_markdown(guide_file, document(lines), context()).problems
+        validate_markdown(guide_file, document(lines), context()).problems
 
       // Assert
       problems
@@ -181,7 +182,7 @@ fn place_tests() -> UnitNode {
   group("where the badge is allowed", [
     it("fails in a Markdown document that is not a guide", fn() {
       // Act
-      let problems = check_markdown("x", document(block), context()).problems
+      let problems = validate_markdown("x", document(block), context()).problems
 
       // Assert
       problems
@@ -192,7 +193,7 @@ fn place_tests() -> UnitNode {
     it("fails in the README", fn() {
       // Act
       let problems =
-        check_readme("README.md", document(block), context()).problems
+        validate_readme("README.md", document(block), context()).problems
 
       // Assert
       problems
@@ -204,7 +205,8 @@ fn place_tests() -> UnitNode {
     }),
     it("fails in a checked changelog section", fn() {
       // Act
-      let problems = check_changelog("x", document(block), context()).problems
+      let problems =
+        validate_changelog("x", document(block), context()).problems
 
       // Assert
       problems
@@ -220,7 +222,7 @@ fn place_tests() -> UnitNode {
         |> document
 
       // Act
-      let problems = check_gleam_source("x", source, context()).problems
+      let problems = validate_gleam_source("x", source, context()).problems
 
       // Assert
       problems
@@ -474,7 +476,7 @@ fn tag_tests() -> UnitNode {
 
       // Act
       let problems =
-        check_markdown(guide_file, document(lines), no_git).problems
+        validate_markdown(guide_file, document(lines), no_git).problems
 
       // Assert
       problems
@@ -529,7 +531,7 @@ fn file_tests() -> UnitNode {
 
       // Act
       let problems =
-        check_markdown(guide_file, document(lines), failing).problems
+        validate_markdown(guide_file, document(lines), failing).problems
 
       // Assert
       problems
@@ -632,7 +634,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = map(reasons, describe_reason(_, project()))
+      let descriptions = map(reasons, format_reason(_, project()))
 
       // Assert
       descriptions

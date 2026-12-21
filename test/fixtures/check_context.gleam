@@ -259,7 +259,7 @@ pub fn readme_document(heading_line: String) -> List(String) {
 
 /// Checks the lines as the root README with the fake context.
 pub fn check_readme(lines: List(String)) -> Report {
-  check.check_readme("README.md", document(lines), context())
+  check.validate_readme("README.md", document(lines), context())
 }
 
 /// A heading with a diff badge that links to the compare view `range`, at
@@ -268,7 +268,7 @@ pub fn diff_heading(range: String, path: String) -> String {
   "### Change <a href=\"https://github.com/TrustBound/dream/compare/"
   <> range
   <> "#diff-"
-  <> check.path_digest(path)
+  <> check.get_path_digest(path)
   <> diff_badge_end
 }
 
@@ -289,7 +289,7 @@ pub fn document(lines: List(String)) -> String {
 /// Checks the lines as the Markdown document `doc.md` with the fake
 /// context.
 pub fn check(lines: List(String)) -> Report {
-  check.check_markdown("doc.md", document(lines), context())
+  check.validate_markdown("doc.md", document(lines), context())
 }
 
 /// Checks a diff block with a badge for 2.4.1...3.0.0 and the anchor of
@@ -326,7 +326,7 @@ fn read_fake_source(path: String) -> Result(String, FileError) {
     #(output_path, output_source),
     #(untested_path, untested_source),
   ]
-  case path == unreadable_path || path == unreadable_guide_path {
+  case is_unreadable_path(path) {
     True -> Error(Eacces)
     False -> key_find(files, path) |> replace_error(Enoent)
   }
@@ -380,4 +380,8 @@ fn untitled_guide_source() -> String {
     "}",
     "```",
   ])
+}
+
+fn is_unreadable_path(path: String) -> Bool {
+  path == unreadable_path || path == unreadable_guide_path
 }

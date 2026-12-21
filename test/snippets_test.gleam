@@ -67,7 +67,7 @@ import snippets/doc_repository_url.{dream_url}
 import snippets/doc_run_git.{list_tags}
 import snippets/doc_sort_problems.{sorted_problems}
 import snippets/doc_summary.{summary_line}
-import snippets/doc_tag_exists.{has_first_release}
+import snippets/doc_tag_exists.{get_first_release_status}
 import snippets/guide_check_markdown.{check_guide}
 
 pub fn tests() -> TestSuite {
@@ -781,7 +781,7 @@ pub fn tests() -> TestSuite {
         let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
 
         // Act
-        let result = has_first_release(directory)
+        let result = get_first_release_status(directory)
 
         // Assert
         result

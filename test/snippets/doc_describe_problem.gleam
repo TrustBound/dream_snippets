@@ -3,7 +3,7 @@
 //// Describes a problem in one line.
 
 import dream_snippets/check.{
-  GitHubRepository, Problem, Project, UnclosedFence, describe_problem,
+  GitHubRepository, Problem, Project, UnclosedFence, format_problem,
 }
 
 pub fn problem_line() -> String {
@@ -19,5 +19,5 @@ pub fn problem_line() -> String {
       dependencies: [],
     )
   // Returns "README.md:14: this code fence has no closing fence"
-  describe_problem(Problem("README.md", 14, UnclosedFence), project)
+  format_problem(Problem("README.md", 14, UnclosedFence), project)
 }

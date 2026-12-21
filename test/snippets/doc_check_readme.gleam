@@ -3,7 +3,7 @@
 //// Checks a README whose example has no guide badge.
 
 import dream_snippets/check.{
-  type Report, CheckContext, GitHubRepository, Project, Version, check_readme,
+  type Report, CheckContext, GitHubRepository, Project, Version, validate_readme,
 }
 import dream_snippets/git.{GitNotFound}
 
@@ -36,5 +36,5 @@ pub fn check_my_readme() -> Report {
   // Returns Report(..empty_report(), blocks_checked: 1, problems: [
   //   Problem(file: "README.md", line: 3, reason: MissingGuideBadge),
   // ])
-  check_readme("README.md", readme, context)
+  validate_readme("README.md", readme, context)
 }

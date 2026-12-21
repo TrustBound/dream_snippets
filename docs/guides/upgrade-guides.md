@@ -130,7 +130,7 @@ A diff block is an excerpt of that. It starts with the `--- a/<path>` and `+++ b
 ```
 ````
 
-The badge links to GitHub's compare view, from the old tag to the version in `gleam.toml`. The anchor `#diff-<digest>` is GitHub's own anchor for one file in that view: the SHA-256 hex digest of the path. Work it out with a shell, `printf '%s' src/my_app.gleam | shasum -a 256`, or with `check.path_digest`. For `src/my_app.gleam`, the test of this guide asserts that it's `dc300fec45bded4a328557d8cdb35d83594380337bd562985800e8086dc62ebd`.
+The badge links to GitHub's compare view, from the old tag to the version in `gleam.toml`. The anchor `#diff-<digest>` is GitHub's own anchor for one file in that view: the SHA-256 hex digest of the path. Work it out with a shell, `printf '%s' src/my_app.gleam | shasum -a 256`, or with `check.get_path_digest`. For `src/my_app.gleam`, the test of this guide asserts that it's `dc300fec45bded4a328557d8cdb35d83594380337bd562985800e8086dc62ebd`.
 
 ## Step 4: Run the check
 
@@ -213,10 +213,10 @@ What's worth adding is the check itself in your test run, so `gleam test` fails 
 ### Fail the tests when the docs check fails <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_use_from_gleam_docs_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets.{check_project}
+import dream_snippets.{validate_project}
 
 pub fn docs_test() {
-  let output = dream_snippets.output(check_project("."))
+  let output = dream_snippets.output(validate_project("."))
   let assert [_summary] = output.standard_output
 }
 ```

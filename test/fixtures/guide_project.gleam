@@ -2,7 +2,7 @@
 //// repository `me/my_app`. Each test writes the files of one step under
 //// `build/fixtures/` and checks them as the command does.
 
-import dream_snippets.{type Output, check_project}
+import dream_snippets.{type Output, validate_project}
 import fixtures/project.{write_project}
 import gleam/list.{append, contains, filter, map}
 import gleam/result.{unwrap}
@@ -38,7 +38,7 @@ pub fn check(name: String, files: List(#(String, String))) -> Output {
   let kept = filter(base, fn(file) { !contains(paths, file.0) })
   let assert Ok(directory) =
     write_project("guide_" <> name, append(kept, files))
-  dream_snippets.output(check_project(directory))
+  dream_snippets.output(validate_project(directory))
 }
 
 /// What the command prints for an output: each line of the standard

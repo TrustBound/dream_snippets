@@ -103,7 +103,7 @@ So the docs of a release stay right after the next version bump, with no change.
 
 ## Block kinds and their proofs
 
-`check.classify_fence` reads the kind of every fence from its info string, the text after the opening backticks or tildes. The language is the first word, in lowercase. Every check gets the kind from there, so a language that the check doesn't know is a file block, never a skipped block.
+`check.get_fence_kind` reads the kind of every fence from its info string, the text after the opening backticks or tildes. The language is the first word, in lowercase. Every check gets the kind from there, so a language that the check doesn't know is a file block, never a skipped block.
 
 | Info string | Kind | Proof | Counted as |
 |:---|:---|:---|:---|

@@ -250,19 +250,19 @@ A missing part is reported at line 1. A section in the wrong place is reported a
 
 ## Test your code
 
-The command checks your release notes with the rest of the docs. If you also want a test that names the file, `check.check_release_notes_template` checks the template of one file and needs nothing but its path and text:
+The command checks your release notes with the rest of the docs. If you also want a test that names the file, `check.validate_release_notes_template` checks the template of one file and needs nothing but its path and text:
 
 ### Check one release notes file in a test <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_release_notes_template_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets/check.{type Problem, check_release_notes_template}
+import dream_snippets/check.{type Problem, validate_release_notes_template}
 import gleam/result.{map}
 import simplifile.{type FileError, read}
 
 /// The template problems of one release notes file.
 pub fn template_problems(path: String) -> Result(List(Problem), FileError) {
   use text <- map(read(path))
-  check_release_notes_template(path, text)
+  validate_release_notes_template(path, text)
 }
 
 pub fn release_notes_test() {

@@ -11,9 +11,9 @@ import dream_snippets/check.{
   GuideTextLink, MalformedGuideBadge, MissingBadgeHeading, MissingGuideAnchor,
   MissingGuideBadge, MissingGuideFile, NoGuideBadge, NotAGuidePath, Problem,
   Report, UnreadableFile, UntitledGuide, WrongGuideBadgeName, WrongGuideTag,
-  WrongTag, check_changelog, check_gleam_source, describe_reason, empty_report,
-  heading_anchors, heading_slug, is_guide_path, parse_example_heading,
-  parse_guide_link,
+  WrongTag, empty_report, format_heading_slug, format_reason,
+  get_heading_anchors, is_guide_path, parse_example_heading, parse_guide_link,
+  validate_changelog, validate_gleam_source,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -670,7 +670,7 @@ fn other_document_tests() -> UnitNode {
         |> document
 
       // Act
-      let report = check_gleam_source("src/app.gleam", text, context())
+      let report = validate_gleam_source("src/app.gleam", text, context())
 
       // Assert
       report.problems
@@ -684,7 +684,7 @@ fn other_document_tests() -> UnitNode {
         document(readme_document(readme_heading(example_target, guide_target)))
 
       // Act
-      let report = check_changelog("CHANGELOG.md", text, context())
+      let report = validate_changelog("CHANGELOG.md", text, context())
 
       // Assert
       report.problems
@@ -877,7 +877,7 @@ fn anchor_tests() -> UnitNode {
       ]
 
       // Act
-      let slugs = map(cases, fn(entry) { heading_slug(entry.0) })
+      let slugs = map(cases, fn(entry) { format_heading_slug(entry.0) })
 
       // Assert
       slugs
@@ -906,7 +906,7 @@ fn anchor_tests() -> UnitNode {
         ])
 
       // Act
-      let anchors = heading_anchors(text)
+      let anchors = get_heading_anchors(text)
 
       // Assert
       anchors
@@ -930,7 +930,7 @@ fn anchor_tests() -> UnitNode {
         ])
 
       // Act
-      let anchors = heading_anchors(text)
+      let anchors = get_heading_anchors(text)
 
       // Assert
       anchors
@@ -967,7 +967,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = map(reasons, describe_reason(_, project()))
+      let descriptions = map(reasons, format_reason(_, project()))
 
       // Assert
       descriptions

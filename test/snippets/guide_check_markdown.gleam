@@ -3,7 +3,8 @@
 //// Checks a Markdown document with the pure checks and a fake git.
 
 import dream_snippets/check.{
-  type Report, CheckContext, GitHubRepository, Project, Version, check_markdown,
+  type Report, CheckContext, GitHubRepository, Project, Version,
+  validate_markdown,
 }
 import dream_snippets/git.{GitNotFound}
 import simplifile.{read}
@@ -30,5 +31,5 @@ pub fn check_guide(guide: String) -> Report {
       diff_between_tags: fn(_old_tag, _new_tag, _path) { Error(GitNotFound) },
       file_at_tag: fn(_tag, _path) { Error(GitNotFound) },
     )
-  check_markdown("docs/guide.md", guide, context)
+  validate_markdown("docs/guide.md", guide, context)
 }

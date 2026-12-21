@@ -2,9 +2,9 @@
 ////
 //// Reads the name of a changelog section heading.
 
-import dream_snippets/check.{changelog_section_name}
+import dream_snippets/check.{type HeadingError, parse_changelog_heading}
 
-pub fn section_name() -> Result(String, Nil) {
+pub fn section_name() -> Result(String, HeadingError) {
   // Returns Ok("3.0.0")
-  changelog_section_name("## [3.0.0] - 2026-11-20")
+  parse_changelog_heading("## [3.0.0] - 2026-11-20")
 }
