@@ -2,7 +2,7 @@
 ////
 //// Checks release notes that have no Community section.
 
-import dream_snippets/check.{type Problem}
+import dream_snippets/check.{type Problem, check_release_notes_template}
 
 pub fn check_my_release_notes() -> List(Problem) {
   let release_notes =
@@ -27,5 +27,5 @@ pub fn check_my_release_notes() -> List(Problem) {
   //     reason: MissingReleaseNotesSection("Community"),
   //   ),
   // ]
-  check.check_release_notes_template("releases/release-1.2.0.md", release_notes)
+  check_release_notes_template("releases/release-1.2.0.md", release_notes)
 }

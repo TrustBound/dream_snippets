@@ -6,9 +6,11 @@
 //// history.
 
 import dream_snippets/check.{
-  CheckContext, FilesAtTag, GitUnavailable, MissingFileAtTag, MissingReleaseTag,
-  NoDiffForPath, NotAnOlderRelease, Problem, ReleaseNotBeforeVersion, Report,
-  UnsafeOldCodeLink, Version, WorkingTree, WrongTag,
+  CheckContext, DiffLineNotFound, FilesAtTag, GitUnavailable,
+  MissingBadgeHeading, MissingFileAtTag, MissingReleaseTag, NoDiffForPath,
+  NotAnOlderRelease, Problem, ReleaseNotBeforeVersion, Report, UnsafeOldCodeLink,
+  Version, WorkingTree, WrongTag, check_changelog, check_release_notes,
+  describe_reason, empty_report, one_line,
 }
 import dream_snippets/git.{GitFailed, GitNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -18,7 +20,17 @@ import fixtures/check_context.{
   badge_end, context, diff_file_header, diff_heading, diff_path, document,
   gleam_document, old_code_heading_with, project,
 }
-import gleam/list
+import gleam/list.{flatten, map, take}
+
+pub fn tests() -> TestSuite {
+  describe("dream_snippets/check release of a document", [
+    snippet_tests(),
+    diff_tests(),
+    old_code_tests(),
+    section_tests(),
+    message_tests(),
+  ])
+}
 
 /// The context of the fixtures, with every changelog section checked.
 fn all_sections_context() -> check.CheckContext {
@@ -42,7 +54,7 @@ fn changelog(name: String, lines: List(String)) -> String {
 }
 
 fn check_section(name: String, lines: List(String)) -> List(check.Problem) {
-  check.check_changelog(
+  check_changelog(
     "CHANGELOG.md",
     changelog(name, lines),
     all_sections_context(),
@@ -54,17 +66,7 @@ fn check_section_with(
   lines: List(String),
   with_context: check.CheckContext,
 ) -> List(check.Problem) {
-  check.check_changelog("CHANGELOG.md", changelog(name, lines), with_context).problems
-}
-
-pub fn tests() -> TestSuite {
-  describe("dream_snippets/check release of a document", [
-    snippet_tests(),
-    diff_tests(),
-    old_code_tests(),
-    section_tests(),
-    message_tests(),
-  ])
+  check_changelog("CHANGELOG.md", changelog(name, lines), with_context).problems
 }
 
 fn snippet_tests() -> UnitNode {
@@ -185,7 +187,7 @@ fn diff_tests() -> UnitNode {
     it("passes lines of the diff between the two tags", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [diff_heading("2.3.0...2.4.1", diff_path), "", "```diff"],
           diff_file_header(diff_path),
           [
@@ -207,7 +209,7 @@ fn diff_tests() -> UnitNode {
     it("fails a file with no change between the two tags", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [diff_heading("2.3.0...2.4.1", "src/same.gleam"), "", "```diff"],
           diff_file_header("src/same.gleam"),
           ["-old"],
@@ -246,12 +248,12 @@ fn old_code_tests() -> UnitNode {
 
       // Act
       let problems =
-        check.check_release_notes(
+        check_release_notes(
           "releases/release-2.4.1.md",
           notes,
           all_sections_context(),
         ).problems
-        |> list.take(1)
+        |> take(1)
 
       // Assert
       problems
@@ -279,18 +281,18 @@ fn section_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check.check_changelog("CHANGELOG.md", text, context())
+      let report = check_changelog("CHANGELOG.md", text, context())
 
       // Assert
       report
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [
-            Problem("CHANGELOG.md", 7, check.MissingBadgeHeading),
+            Problem("CHANGELOG.md", 7, MissingBadgeHeading),
           ],
         ),
       )
@@ -340,16 +342,14 @@ fn message_tests() -> UnitNode {
         NotAnOlderRelease(tag: "2.4.1", version: "2.4.1"),
         NoDiffForPath("src/app.gleam", "2.3.0", FilesAtTag("2.4.1")),
         NoDiffForPath("src/app.gleam", "2.4.1", WorkingTree),
-        check.DiffLineNotFound("src/app.gleam", "2.3.0", FilesAtTag("2.4.1")),
+        DiffLineNotFound("src/app.gleam", "2.3.0", FilesAtTag("2.4.1")),
         MissingReleaseTag("2.4.1"),
         ReleaseNotBeforeVersion(release: "3.1.0", version: "3.0.0"),
       ]
 
       // Act
       let messages =
-        list.map(reasons, fn(reason) {
-          check.describe_reason(reason, project())
-        })
+        map(reasons, fn(reason) { describe_reason(reason, project()) })
 
       // Assert
       messages
@@ -367,7 +367,7 @@ fn message_tests() -> UnitNode {
     }),
     it("shows other control characters as hexadecimal escapes", fn() {
       // Act
-      let line = check.one_line("a\u{1B}[31mb\u{85}c\u{7F}")
+      let line = one_line("a\u{1B}[31mb\u{85}c\u{7F}")
 
       // Assert
       line

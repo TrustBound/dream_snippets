@@ -2,9 +2,9 @@
 ////
 //// Lists the anchors of the headings of a document.
 
-import dream_snippets/check
+import dream_snippets/check.{heading_anchors}
 
 pub fn anchors() -> List(String) {
   // Returns ["my-app", "usage", "usage-1"]
-  check.heading_anchors("# My app\n\n## Usage\n\n## Usage\n")
+  heading_anchors("# My app\n\n## Usage\n\n## Usage\n")
 }

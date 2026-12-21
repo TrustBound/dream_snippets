@@ -2,8 +2,8 @@
 ////
 //// The code that the guide of the example project shows.
 
-import gleam/string
+import gleam/string.{capitalise}
 
 pub fn greeting(name: String) -> String {
-  "Hello, " <> string.capitalise(name) <> "!"
+  "Hello, " <> capitalise(name) <> "!"
 }

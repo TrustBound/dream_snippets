@@ -2,8 +2,8 @@
 ////
 //// The test that runs the snippet, in the form gleeunit runs.
 
-import snippets/guide_getting_started_greeting
+import snippets/guide_getting_started_greeting.{greeting}
 
 pub fn greeting_test() {
-  let assert "Hello, Lucy!" = guide_getting_started_greeting.greeting("lucy")
+  let assert "Hello, Lucy!" = greeting("lucy")
 }

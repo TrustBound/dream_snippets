@@ -2,11 +2,11 @@
 //// projects written under `build/fixtures/`, each in its own directory,
 //// and a git history with one tag.
 
-import dream_snippets/git.{type GitError, Git}
-import gleam/list
-import gleam/result
-import gleam/string
-import simplifile
+import dream_snippets/git.{type GitError, Git, run}
+import gleam/list.{append, drop, reverse, try_each}
+import gleam/result.{try}
+import gleam/string.{join, split}
+import simplifile.{type FileError, create_directory_all, delete_all, write}
 
 /// Writes a project with the files, each a path relative to the project
 /// and its text, in `build/fixtures/<name>`. A directory left by an earlier
@@ -14,31 +14,12 @@ import simplifile
 pub fn write_project(
   name: String,
   files: List(#(String, String)),
-) -> Result(String, simplifile.FileError) {
+) -> Result(String, FileError) {
   let directory = "build/fixtures/" <> name
-  use Nil <- result.try(simplifile.delete_all([directory]))
-  use Nil <- result.try(simplifile.create_directory_all(directory))
-  use Nil <- result.try(
-    list.try_each(files, fn(file) { write_file(directory, file) }),
-  )
+  use Nil <- try(delete_all([directory]))
+  use Nil <- try(create_directory_all(directory))
+  use Nil <- try(try_each(files, fn(file) { write_file(directory, file) }))
   Ok(directory)
-}
-
-fn write_file(
-  directory: String,
-  file: #(String, String),
-) -> Result(Nil, simplifile.FileError) {
-  let #(path, text) = file
-  let full_path = directory <> "/" <> path
-  let parent =
-    full_path
-    |> string.split("/")
-    |> list.reverse
-    |> list.drop(1)
-    |> list.reverse
-    |> string.join("/")
-  use Nil <- result.try(simplifile.create_directory_all(parent))
-  simplifile.write(to: full_path, contents: text)
 }
 
 /// Makes the directory a git repository with one commit of all its files
@@ -46,7 +27,7 @@ fn write_file(
 /// the settings of the user cannot change the result.
 pub fn commit_and_tag(directory: String, tag: String) -> Result(Nil, GitError) {
   let repository = Git(program: "git", directory:)
-  use _output <- result.try(git.run(repository, ["init", "-q", "-b", "main"]))
+  use _output <- try(run(repository, ["init", "-q", "-b", "main"]))
   commit_again_and_tag(directory, tag)
 }
 
@@ -62,14 +43,28 @@ pub fn commit_again_and_tag(
     "tag.gpgSign=false", "-c", "user.name=Fixture", "-c",
     "user.email=fixture@example.com",
   ]
-  use _output <- result.try(git.run(repository, ["add", "-A"]))
-  use _output <- result.try(git.run(
+  use _output <- try(run(repository, ["add", "-A"]))
+  use _output <- try(run(
     repository,
-    list.append(settings, ["commit", "-q", "--no-verify", "-m", "Fixture"]),
+    append(settings, ["commit", "-q", "--no-verify", "-m", "Fixture"]),
   ))
-  use _output <- result.try(git.run(
-    repository,
-    list.append(settings, ["tag", tag]),
-  ))
+  use _output <- try(run(repository, append(settings, ["tag", tag])))
   Ok(Nil)
+}
+
+fn write_file(
+  directory: String,
+  file: #(String, String),
+) -> Result(Nil, FileError) {
+  let #(path, text) = file
+  let full_path = directory <> "/" <> path
+  let parent =
+    full_path
+    |> split("/")
+    |> reverse
+    |> drop(1)
+    |> reverse
+    |> join("/")
+  use Nil <- try(create_directory_all(parent))
+  write(to: full_path, contents: text)
 }

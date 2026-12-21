@@ -2,16 +2,19 @@
 //// repository under `build/fixtures/`, with one commit tagged 1.0.0 and
 //// one file changed after it.
 
-import dream_snippets/check.{DiffHunk}
-import dream_snippets/git.{Git, GitFailed, GitNotFound}
+import dream_snippets/check.{DiffHunk, parse_hunks}
+import dream_snippets/git.{
+  Git, GitFailed, GitNotFound, describe_error, diff_from_tag, file_at_tag, run,
+  tag_exists,
+}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
-import fixtures/project
-import gleam/list
+import fixtures/project.{commit_and_tag, write_project}
+import gleam/list.{map}
 import gleam/option.{None, Some}
 import gleam/result
-import simplifile
+import simplifile.{write}
 
 const old_text = "pub fn name() {\n  \"old\"\n}\n"
 
@@ -31,13 +34,12 @@ fn tag_tests() -> UnitNode {
     it("finds a tag and not a tag that does not exist", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("git_tags", [#("src/app.gleam", old_text)])
-      let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        write_project("git_tags", [#("src/app.gleam", old_text)])
+      let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
       let repository = Git(program: "git", directory:)
 
       // Act
-      let found =
-        list.map(["1.0.0", "0.0.0-not-a-tag"], git.tag_exists(repository, _))
+      let found = map(["1.0.0", "0.0.0-not-a-tag"], tag_exists(repository, _))
 
       // Assert
       found
@@ -51,7 +53,7 @@ fn tag_tests() -> UnitNode {
         Git(program: "dream-snippets-no-such-program", directory: ".")
 
       // Act
-      let found = git.tag_exists(repository, "1.0.0")
+      let found = tag_exists(repository, "1.0.0")
 
       // Assert
       found
@@ -67,16 +69,16 @@ fn diff_tests() -> UnitNode {
     it("returns the diff of a file from a tag to the working tree", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("git_diff", [#("src/app.gleam", old_text)])
-      let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        write_project("git_diff", [#("src/app.gleam", old_text)])
+      let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
       let assert Ok(Nil) =
-        simplifile.write(to: directory <> "/src/app.gleam", contents: new_text)
+        write(to: directory <> "/src/app.gleam", contents: new_text)
       let repository = Git(program: "git", directory:)
 
       // Act
       let hunks =
-        git.diff_from_tag(repository, "1.0.0", "src/app.gleam")
-        |> result.map(check.parse_hunks)
+        diff_from_tag(repository, "1.0.0", "src/app.gleam")
+        |> result.map(parse_hunks)
 
       // Assert
       hunks
@@ -96,13 +98,13 @@ fn diff_tests() -> UnitNode {
     it("returns GitFailed with the status when git fails", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("git_failure", [#("src/app.gleam", old_text)])
-      let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        write_project("git_failure", [#("src/app.gleam", old_text)])
+      let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
       let repository = Git(program: "git", directory:)
 
       // Act
       let result =
-        git.run(repository, ["rev-parse", "--verify", "--quiet", "missing"])
+        run(repository, ["rev-parse", "--verify", "--quiet", "missing"])
 
       // Assert
       result
@@ -118,14 +120,14 @@ fn file_at_tag_tests() -> UnitNode {
     it("returns a file as it was at the tag", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("git_file_at_tag", [#("src/app.gleam", old_text)])
-      let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        write_project("git_file_at_tag", [#("src/app.gleam", old_text)])
+      let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
       let assert Ok(Nil) =
-        simplifile.write(to: directory <> "/src/app.gleam", contents: new_text)
+        write(to: directory <> "/src/app.gleam", contents: new_text)
       let repository = Git(program: "git", directory:)
 
       // Act
-      let found = git.file_at_tag(repository, "1.0.0", "src/app.gleam")
+      let found = file_at_tag(repository, "1.0.0", "src/app.gleam")
 
       // Assert
       found
@@ -136,15 +138,15 @@ fn file_at_tag_tests() -> UnitNode {
     it("returns None for a missing path and for a directory", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("git_file_at_tag_missing", [
+        write_project("git_file_at_tag_missing", [
           #("src/app.gleam", old_text),
         ])
-      let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+      let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
       let repository = Git(program: "git", directory:)
 
       // Act
       let found =
-        list.map(["src/other.gleam", "src", "src/app"], git.file_at_tag(
+        map(["src/other.gleam", "src", "src/app"], file_at_tag(
           repository,
           "1.0.0",
           _,
@@ -162,7 +164,7 @@ fn file_at_tag_tests() -> UnitNode {
         Git(program: "dream-snippets-no-such-program", directory: ".")
 
       // Act
-      let found = git.file_at_tag(repository, "1.0.0", "src/app.gleam")
+      let found = file_at_tag(repository, "1.0.0", "src/app.gleam")
 
       // Assert
       found
@@ -180,7 +182,7 @@ fn describe_tests() -> UnitNode {
       let errors = [GitNotFound, GitFailed(status: 128, output: "x")]
 
       // Act
-      let descriptions = list.map(errors, git.describe_error)
+      let descriptions = map(errors, describe_error)
 
       // Assert
       descriptions

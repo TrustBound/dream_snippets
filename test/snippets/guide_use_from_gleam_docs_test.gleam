@@ -2,9 +2,9 @@
 ////
 //// A test that fails when the docs check finds a problem.
 
-import dream_snippets
+import dream_snippets.{check_project}
 
 pub fn docs_test() {
-  let output = dream_snippets.output(dream_snippets.check_project("."))
+  let output = dream_snippets.output(check_project("."))
   let assert [_summary] = output.standard_output
 }

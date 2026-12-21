@@ -32,7 +32,7 @@ In this guide you'll:
 
 You need a Gleam project with a `repository` on GitHub in its `gleam.toml`. The check reads three fields there and needs nothing else. Here's the `gleam.toml` of the example project, which the tests of this guide use:
 
-### The gleam.toml of the example project <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/fixtures/my_app/gleam.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The gleam.toml of the example project <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/fixtures/my_app/gleam.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```toml
 name = "my_app"
@@ -54,7 +54,7 @@ Run every command in this guide from the project root.
 
 Run the check before you change anything. This is the line that the check script of this package runs in CI:
 
-### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```sh
 gleam run -m dream_snippets
@@ -62,7 +62,7 @@ gleam run -m dream_snippets
 
 In a new project with a README that has no code and one module in `src/`, it prints one line:
 
-### The summary of a project with no code blocks <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_getting_started_step_1.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The summary of a project with no code blocks <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_getting_started_step_1.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 0 blocks and 0 diff blocks checked in 2 files, 0 problems; 0 file blocks, 0 command blocks and 0 output blocks checked; 0 illustration blocks
@@ -78,13 +78,13 @@ A snippet is a small Gleam file under `test/snippets/` that holds exactly the co
 
 Name each snippet after the guide that shows it and what it shows, as `guide_<guide>_<what>.gleam`. Then you can tell from a file name which doc breaks when the file changes. Here's the snippet for a getting started guide, `test/snippets/guide_getting_started_greeting.gleam`:
 
-### The snippet file <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_getting_started_greeting.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The snippet file <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_getting_started_greeting.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import gleam/string
+import gleam/string.{capitalise}
 
 pub fn greeting(name: String) -> String {
-  "Hello, " <> string.capitalise(name) <> "!"
+  "Hello, " <> capitalise(name) <> "!"
 }
 ```
 
@@ -92,13 +92,13 @@ In your project, the snippet calls your own package, for example `import my_app/
 
 A snippet that only compiles proves less than you'd like. Run it from a test and assert what it returns, so the test fails when the code stops doing what the docs say. With gleeunit, the default test framework of `gleam new`, the test is a public function whose name ends in `_test`:
 
-### The test of the snippet <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_getting_started_greeting_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The test of the snippet <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_getting_started_greeting_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import snippets/guide_getting_started_greeting
+import snippets/guide_getting_started_greeting.{greeting}
 
 pub fn greeting_test() {
-  let assert "Hello, Lucy!" = guide_getting_started_greeting.greeting("lucy")
+  let assert "Hello, Lucy!" = greeting("lucy")
 }
 ```
 
@@ -131,7 +131,7 @@ The block must be the same as the file, byte for byte. A whole-file block may le
 
 Run `gleam run -m dream_snippets` again:
 
-### The summary with one tested block <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_getting_started_step_4.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The summary with one tested block <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_getting_started_step_4.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 1 block and 0 diff blocks checked in 3 files, 0 problems; 0 file blocks, 0 command blocks and 0 output blocks checked; 0 illustration blocks
@@ -143,7 +143,7 @@ The check found the new guide, compared its one block with the snippet file, and
 
 Now change the snippet the way a real change would: edit `"Hello, "` in `test/snippets/guide_getting_started_greeting.gleam` to `"Hi, "`, update the test, and leave the guide alone. The tests pass, because the test follows the code. The check doesn't:
 
-### The message of a changed snippet <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_getting_started_step_5_changed.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of a changed snippet <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_getting_started_step_5_changed.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/getting-started.md:5: the code block is not the same as test/snippets/guide_getting_started_greeting.gleam; the first difference is at line 9
@@ -160,7 +160,7 @@ The fix is always the same: copy the code from the snippet file into the block a
 
 A block with no badge fails too. If the heading above the block is only `### Greet a user`, the check prints:
 
-### The message of a block with no badge <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_getting_started_step_5_heading.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of a block with no badge <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_getting_started_step_5_heading.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/getting-started.md:5: this gleam code block has no heading with the tested snippet badge directly above it (one blank line between is allowed)
@@ -171,7 +171,7 @@ docs/guides/getting-started.md:5: this gleam code block has no heading with the 
 
 Most readers meet your package in the README, so put the example there too. A README example has one more rule: its heading has a second badge, the guide badge, which links to the guide section that explains the example. If you copy the heading from the guide as it is, the check prints:
 
-### The message of a README example with no guide badge <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_getting_started_step_6_no_guide_badge.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of a README example with no guide badge <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_getting_started_step_6_no_guide_badge.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 README.md:5: this README example heading has no guide badge after its tested snippet badge; copy the heading from https://hexdocs.pm/dream_snippets/guides/tested-code-blocks.html
@@ -186,7 +186,7 @@ The guide badge comes after the tested snippet badge, with one space between the
 
 The link names the guide file at the same tag, and `#greet-a-user-` is the anchor GitHub gives the guide heading `### Greet a user` with its badge. The badge leaves a space at the end of the heading text, and that space becomes the last hyphen. The check makes sure that the guide exists, that it has a heading with that anchor, and that it shows the same snippet file. With the guide badge in place:
 
-### The summary with the README example <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_getting_started_step_6.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The summary with the README example <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_getting_started_step_6.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 2 blocks and 0 diff blocks checked in 3 files, 0 problems; 0 file blocks, 0 command blocks and 0 output blocks checked; 0 illustration blocks
@@ -210,7 +210,7 @@ The examples in this guide don't need git. A `diff` block, a block of code at an
 
 If you use `make`, a target keeps the command short for local runs. This is the target of this package's own Makefile:
 
-### The check-snippets target <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/Makefile#L22-L23"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The check-snippets target <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/Makefile#L22-L23"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```makefile
 check-snippets:

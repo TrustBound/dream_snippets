@@ -2,71 +2,73 @@
 
 import dream_snippets.{Output}
 import dream_snippets/check.{
-  AlphanumericIdentifier, Changelog, CompareLink, DiffHunk, ExampleHeading,
-  GitHubRepository, GleamSource, GuideBadgeLink, GuideLink, LineRange,
-  MarkdownDocument, MissingBadgeHeading, MissingGuideBadge, MissingReleaseDate,
+  AlphanumericIdentifier, Changelog, CommandBlock, CompareLink, DiffHunk,
+  ExampleHeading, FileBlock, GitHubRepository, GleamBlock, GleamSource,
+  GuideBadgeLink, GuideLink, IllustrationBlock, LineRange, MarkdownDocument,
+  MissingBadgeHeading, MissingGuideBadge, MissingReleaseDate,
   MissingReleaseNotesChoice, MissingReleaseNotesSection, NumericIdentifier,
-  Problem, Project, ReleaseNotes, Report, SnippetLink, UnclosedFence, Version,
+  OutputBlock, Problem, Project, ReleaseNotes, Report, SnippetLink,
+  UnclosedFence, UnlabelledBlock, Version, empty_report,
 }
 import dream_snippets/config.{CheckedRoot, Config, MayBeMissing}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, group, it}
-import fixtures/project
+import fixtures/project.{commit_again_and_tag, commit_and_tag, write_project}
 import gleam/option.{Some}
-import gleam/order
-import simplifile
-import snippets/doc_add_report
-import snippets/doc_changelog_section_name
-import snippets/doc_check_changelog
-import snippets/doc_check_gleam_source
-import snippets/doc_check_project
-import snippets/doc_check_readme
+import gleam/order.{Lt}
+import simplifile.{write}
+import snippets/doc_add_report.{two_reports}
+import snippets/doc_changelog_section_name.{section_name}
+import snippets/doc_check_changelog.{check_my_changelog}
+import snippets/doc_check_gleam_source.{check_my_source}
+import snippets/doc_check_project.{summary_of}
+import snippets/doc_check_readme.{check_my_readme}
 import snippets/doc_check_release_notes
 import snippets/doc_check_release_notes_template
-import snippets/doc_classify_fence
-import snippets/doc_compare_versions
-import snippets/doc_default_roots
-import snippets/doc_describe_check_error
-import snippets/doc_describe_config_error
-import snippets/doc_describe_git_error
-import snippets/doc_describe_problem
-import snippets/doc_describe_reason
-import snippets/doc_diff_between_tags
-import snippets/doc_diff_from_tag
-import snippets/doc_empty_report
-import snippets/doc_file_at_tag
-import snippets/doc_heading_anchors
-import snippets/doc_heading_slug
-import snippets/doc_is_checked_changelog_section
-import snippets/doc_is_checked_release_notes
-import snippets/doc_is_guide_path
-import snippets/doc_is_safe_path
-import snippets/doc_is_safe_tag
-import snippets/doc_is_tested_file
-import snippets/doc_looks_like_gleam
-import snippets/doc_one_line
-import snippets/doc_output
-import snippets/doc_parse_badge_heading
-import snippets/doc_parse_compare_link
-import snippets/doc_parse_config
-import snippets/doc_parse_diff_badge_heading
-import snippets/doc_parse_example_heading
-import snippets/doc_parse_guide_link
-import snippets/doc_parse_hunks
-import snippets/doc_parse_line_selection
-import snippets/doc_parse_old_code_heading
-import snippets/doc_parse_release_version
-import snippets/doc_parse_snippet_link
-import snippets/doc_path_digest
-import snippets/doc_release_notes_version
-import snippets/doc_release_requirement
-import snippets/doc_repository_url
-import snippets/doc_run_git
-import snippets/doc_sort_problems
-import snippets/doc_summary
-import snippets/doc_tag_exists
-import snippets/guide_check_markdown
+import snippets/doc_classify_fence.{fence_kinds}
+import snippets/doc_compare_versions.{compare_release_candidate}
+import snippets/doc_default_roots.{default_paths}
+import snippets/doc_describe_check_error.{missing_root_message}
+import snippets/doc_describe_config_error.{name_not_found_message}
+import snippets/doc_describe_git_error.{git_failure_message}
+import snippets/doc_describe_problem.{problem_line}
+import snippets/doc_describe_reason.{wrong_tag_reason}
+import snippets/doc_diff_between_tags.{changes_in_second_release}
+import snippets/doc_diff_from_tag.{changes_since_first_release}
+import snippets/doc_empty_report.{no_problems}
+import snippets/doc_file_at_tag.{app_at_first_release}
+import snippets/doc_heading_anchors.{anchors}
+import snippets/doc_heading_slug.{anchor}
+import snippets/doc_is_checked_changelog_section.{checked_sections}
+import snippets/doc_is_checked_release_notes.{checked_release_notes}
+import snippets/doc_is_guide_path.{guide_paths}
+import snippets/doc_is_safe_path.{safe_paths}
+import snippets/doc_is_safe_tag.{safe_tags}
+import snippets/doc_is_tested_file.{tested_paths}
+import snippets/doc_looks_like_gleam.{gleam_lines}
+import snippets/doc_one_line.{visible_line_break}
+import snippets/doc_output.{output_of_missing_root}
+import snippets/doc_parse_badge_heading.{badge_address}
+import snippets/doc_parse_compare_link.{compare_link}
+import snippets/doc_parse_config.{read_config}
+import snippets/doc_parse_diff_badge_heading.{diff_badge_address}
+import snippets/doc_parse_example_heading.{example_heading}
+import snippets/doc_parse_guide_link.{guide_link}
+import snippets/doc_parse_hunks.{hunks}
+import snippets/doc_parse_line_selection.{line_range}
+import snippets/doc_parse_old_code_heading.{old_code_link}
+import snippets/doc_parse_release_version.{release_candidate_version}
+import snippets/doc_parse_snippet_link.{snippet_link}
+import snippets/doc_path_digest.{digest}
+import snippets/doc_release_notes_version.{version_of_release_notes}
+import snippets/doc_release_requirement.{requirement}
+import snippets/doc_repository_url.{dream_url}
+import snippets/doc_run_git.{list_tags}
+import snippets/doc_sort_problems.{sorted_problems}
+import snippets/doc_summary.{summary_line}
+import snippets/doc_tag_exists.{has_first_release}
+import snippets/guide_check_markdown.{check_guide}
 
 pub fn tests() -> TestSuite {
   describe("snippets", [
@@ -76,14 +78,14 @@ pub fn tests() -> TestSuite {
         let guide = "Some prose.\n\n```gleam\nx\n```\n"
 
         // Act
-        let report = guide_check_markdown.check_guide(guide)
+        let report = check_guide(guide)
 
         // Assert
         report
         |> should
         |> be_equal(
           Report(
-            ..check.empty_report(),
+            ..empty_report(),
             blocks_checked: 1,
             diff_blocks_checked: 0,
             problems: [
@@ -97,7 +99,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_config.read_config", [
       it("reads the project, the default roots and the version", fn() {
         // Act
-        let parsed = doc_parse_config.read_config()
+        let parsed = read_config()
 
         // Assert
         parsed
@@ -133,7 +135,7 @@ pub fn tests() -> TestSuite {
       it("returns the summary line of a project with no problem", fn() {
         // Arrange
         let assert Ok(directory) =
-          project.write_project("snippet_summary", [
+          write_project("snippet_summary", [
             #(
               "gleam.toml",
               "name = \"my_app\"\nversion = \"1.2.0\"\nrepository = { type = \"github\", user = \"me\", repo = \"my_app\" }\n",
@@ -142,7 +144,7 @@ pub fn tests() -> TestSuite {
           ])
 
         // Act
-        let lines = doc_check_project.summary_of(directory)
+        let lines = summary_of(directory)
 
         // Assert
         lines
@@ -156,7 +158,7 @@ pub fn tests() -> TestSuite {
     group("doc_output.output_of_missing_root", [
       it("prints the error on standard error with exit status 1", fn() {
         // Act
-        let result = doc_output.output_of_missing_root()
+        let result = output_of_missing_root()
 
         // Assert
         result
@@ -174,7 +176,7 @@ pub fn tests() -> TestSuite {
     group("doc_describe_check_error.missing_root_message", [
       it("names the missing root", fn() {
         // Act
-        let result = doc_describe_check_error.missing_root_message()
+        let result = missing_root_message()
 
         // Assert
         result
@@ -188,7 +190,7 @@ pub fn tests() -> TestSuite {
     group("doc_is_checked_release_notes.checked_release_notes", [
       it("checks only release notes from 2.0.0 on", fn() {
         // Act
-        let result = doc_is_checked_release_notes.checked_release_notes()
+        let result = checked_release_notes()
 
         // Assert
         result
@@ -200,7 +202,7 @@ pub fn tests() -> TestSuite {
     group("doc_release_notes_version.version_of_release_notes", [
       it("reads 3.0.0 from the file name", fn() {
         // Act
-        let result = doc_release_notes_version.version_of_release_notes()
+        let result = version_of_release_notes()
 
         // Assert
         result
@@ -212,7 +214,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_release_version.release_candidate_version", [
       it("reads the pre-release part", fn() {
         // Act
-        let result = doc_parse_release_version.release_candidate_version()
+        let result = release_candidate_version()
 
         // Assert
         result
@@ -231,19 +233,19 @@ pub fn tests() -> TestSuite {
     group("doc_compare_versions.compare_release_candidate", [
       it("puts 2.0.0-rc.1 before 2.0.0", fn() {
         // Act
-        let result = doc_compare_versions.compare_release_candidate()
+        let result = compare_release_candidate()
 
         // Assert
         result
         |> should
-        |> be_equal(order.Lt)
+        |> be_equal(Lt)
         |> or_fail_with("2.0.0-rc.1 should come before 2.0.0")
       }),
     ]),
     group("doc_one_line.visible_line_break", [
       it("writes the line break as a backslash and an n", fn() {
         // Act
-        let result = doc_one_line.visible_line_break()
+        let result = visible_line_break()
 
         // Assert
         result
@@ -255,14 +257,14 @@ pub fn tests() -> TestSuite {
     group("doc_check_changelog.check_my_changelog", [
       it("checks the Unreleased section only", fn() {
         // Act
-        let result = doc_check_changelog.check_my_changelog()
+        let result = check_my_changelog()
 
         // Assert
         result
         |> should
         |> be_equal(
           Report(
-            ..check.empty_report(),
+            ..empty_report(),
             blocks_checked: 1,
             diff_blocks_checked: 0,
             problems: [
@@ -276,7 +278,7 @@ pub fn tests() -> TestSuite {
     group("doc_changelog_section_name.section_name", [
       it("reads the version of the heading", fn() {
         // Act
-        let result = doc_changelog_section_name.section_name()
+        let result = section_name()
 
         // Assert
         result
@@ -288,7 +290,7 @@ pub fn tests() -> TestSuite {
     group("doc_is_checked_changelog_section.checked_sections", [
       it("leaves out the sections before 1.0.0", fn() {
         // Act
-        let result = doc_is_checked_changelog_section.checked_sections()
+        let result = checked_sections()
 
         // Assert
         result
@@ -318,7 +320,7 @@ pub fn tests() -> TestSuite {
     group("doc_sort_problems.sorted_problems", [
       it("sorts by file, then by line", fn() {
         // Act
-        let result = doc_sort_problems.sorted_problems()
+        let result = sorted_problems()
 
         // Assert
         result
@@ -334,7 +336,7 @@ pub fn tests() -> TestSuite {
     group("doc_summary.summary_line", [
       it("counts the blocks, files and problems", fn() {
         // Act
-        let result = doc_summary.summary_line()
+        let result = summary_line()
 
         // Assert
         result
@@ -348,7 +350,7 @@ pub fn tests() -> TestSuite {
     group("doc_describe_problem.problem_line", [
       it("gives the file, the line and the reason", fn() {
         // Act
-        let result = doc_describe_problem.problem_line()
+        let result = problem_line()
 
         // Assert
         result
@@ -360,7 +362,7 @@ pub fn tests() -> TestSuite {
     group("doc_repository_url.dream_url", [
       it("gives the GitHub address", fn() {
         // Act
-        let result = doc_repository_url.dream_url()
+        let result = dream_url()
 
         // Assert
         result
@@ -372,7 +374,7 @@ pub fn tests() -> TestSuite {
     group("doc_describe_reason.wrong_tag_reason", [
       it("names both tags", fn() {
         // Act
-        let result = doc_describe_reason.wrong_tag_reason()
+        let result = wrong_tag_reason()
 
         // Assert
         result
@@ -386,14 +388,14 @@ pub fn tests() -> TestSuite {
     group("doc_check_readme.check_my_readme", [
       it("finds the missing guide badge", fn() {
         // Act
-        let result = doc_check_readme.check_my_readme()
+        let result = check_my_readme()
 
         // Assert
         result
         |> should
         |> be_equal(
           Report(
-            ..check.empty_report(),
+            ..empty_report(),
             blocks_checked: 1,
             diff_blocks_checked: 0,
             problems: [
@@ -407,14 +409,14 @@ pub fn tests() -> TestSuite {
     group("doc_check_gleam_source.check_my_source", [
       it("finds a doc comment block with no badge heading", fn() {
         // Act
-        let result = doc_check_gleam_source.check_my_source()
+        let result = check_my_source()
 
         // Assert
         result
         |> should
         |> be_equal(
           Report(
-            ..check.empty_report(),
+            ..empty_report(),
             blocks_checked: 1,
             diff_blocks_checked: 0,
             problems: [
@@ -428,7 +430,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_badge_heading.badge_address", [
       it("returns the snippet address", fn() {
         // Act
-        let result = doc_parse_badge_heading.badge_address()
+        let result = badge_address()
 
         // Assert
         result
@@ -442,7 +444,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_diff_badge_heading.diff_badge_address", [
       it("returns the compare address", fn() {
         // Act
-        let result = doc_parse_diff_badge_heading.diff_badge_address()
+        let result = diff_badge_address()
 
         // Assert
         result
@@ -457,7 +459,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_example_heading.example_heading", [
       it("returns both badge addresses and the guide badge name", fn() {
         // Act
-        let result = doc_parse_example_heading.example_heading()
+        let result = example_heading()
 
         // Assert
         result
@@ -478,7 +480,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_guide_link.guide_link", [
       it("reads the tag, the path and the anchor", fn() {
         // Act
-        let result = doc_parse_guide_link.guide_link()
+        let result = guide_link()
 
         // Assert
         result
@@ -496,7 +498,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_snippet_link.snippet_link", [
       it("reads the tag, the path and the line anchor", fn() {
         // Act
-        let result = doc_parse_snippet_link.snippet_link()
+        let result = snippet_link()
 
         // Assert
         result
@@ -514,7 +516,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_line_selection.line_range", [
       it("reads lines 3 to 5", fn() {
         // Act
-        let result = doc_parse_line_selection.line_range()
+        let result = line_range()
 
         // Assert
         result
@@ -526,18 +528,18 @@ pub fn tests() -> TestSuite {
     group("doc_classify_fence.fence_kinds", [
       it("gives the kind of each info string", fn() {
         // Act
-        let result = doc_classify_fence.fence_kinds()
+        let result = fence_kinds()
 
         // Assert
         result
         |> should
         |> be_equal([
-          check.GleamBlock,
-          check.CommandBlock("sh"),
-          check.OutputBlock,
-          check.IllustrationBlock("text"),
-          check.FileBlock("yaml"),
-          check.UnlabelledBlock,
+          GleamBlock,
+          CommandBlock("sh"),
+          OutputBlock,
+          IllustrationBlock("text"),
+          FileBlock("yaml"),
+          UnlabelledBlock,
         ])
         |> or_fail_with("Each info string should give its kind")
       }),
@@ -545,7 +547,7 @@ pub fn tests() -> TestSuite {
     group("doc_is_tested_file.tested_paths", [
       it("accepts the tested files and the files under them", fn() {
         // Act
-        let result = doc_is_tested_file.tested_paths()
+        let result = tested_paths()
 
         // Assert
         result
@@ -557,7 +559,7 @@ pub fn tests() -> TestSuite {
     group("doc_release_requirement.requirement", [
       it("writes the range up to the next major version", fn() {
         // Act
-        let result = doc_release_requirement.requirement()
+        let result = requirement()
 
         // Assert
         result
@@ -569,7 +571,7 @@ pub fn tests() -> TestSuite {
     group("doc_add_report.two_reports", [
       it("adds the counts of both reports", fn() {
         // Act
-        let result = doc_add_report.two_reports()
+        let result = two_reports()
 
         // Assert
         result
@@ -591,7 +593,7 @@ pub fn tests() -> TestSuite {
     group("doc_empty_report.no_problems", [
       it("counts no block", fn() {
         // Act
-        let result = doc_empty_report.no_problems()
+        let result = no_problems()
 
         // Assert
         result
@@ -603,7 +605,7 @@ pub fn tests() -> TestSuite {
     group("doc_is_guide_path.guide_paths", [
       it("accepts only .md files under the guides", fn() {
         // Act
-        let result = doc_is_guide_path.guide_paths()
+        let result = guide_paths()
 
         // Assert
         result
@@ -615,7 +617,7 @@ pub fn tests() -> TestSuite {
     group("doc_heading_anchors.anchors", [
       it("adds -1 to a repeated anchor", fn() {
         // Act
-        let result = doc_heading_anchors.anchors()
+        let result = anchors()
 
         // Assert
         result
@@ -627,7 +629,7 @@ pub fn tests() -> TestSuite {
     group("doc_heading_slug.anchor", [
       it("removes the backticks", fn() {
         // Act
-        let result = doc_heading_slug.anchor()
+        let result = anchor()
 
         // Assert
         result
@@ -639,7 +641,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_compare_link.compare_link", [
       it("reads both tags and the digest", fn() {
         // Act
-        let result = doc_parse_compare_link.compare_link()
+        let result = compare_link()
 
         // Assert
         result
@@ -657,7 +659,7 @@ pub fn tests() -> TestSuite {
     group("doc_is_safe_tag.safe_tags", [
       it("accepts only the version tag", fn() {
         // Act
-        let result = doc_is_safe_tag.safe_tags()
+        let result = safe_tags()
 
         // Assert
         result
@@ -669,7 +671,7 @@ pub fn tests() -> TestSuite {
     group("doc_is_safe_path.safe_paths", [
       it("accepts only the path inside the repository", fn() {
         // Act
-        let result = doc_is_safe_path.safe_paths()
+        let result = safe_paths()
 
         // Assert
         result
@@ -681,7 +683,7 @@ pub fn tests() -> TestSuite {
     group("doc_path_digest.digest", [
       it("returns the SHA-256 hex digest", fn() {
         // Act
-        let result = doc_path_digest.digest()
+        let result = digest()
 
         // Assert
         result
@@ -695,7 +697,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_hunks.hunks", [
       it("returns one hunk with its lines", fn() {
         // Act
-        let result = doc_parse_hunks.hunks()
+        let result = hunks()
 
         // Assert
         result
@@ -714,7 +716,7 @@ pub fn tests() -> TestSuite {
     group("doc_looks_like_gleam.gleam_lines", [
       it("finds the import and the function", fn() {
         // Act
-        let result = doc_looks_like_gleam.gleam_lines()
+        let result = gleam_lines()
 
         // Assert
         result
@@ -726,7 +728,7 @@ pub fn tests() -> TestSuite {
     group("doc_default_roots.default_paths", [
       it("lists the seven default paths", fn() {
         // Act
-        let result = doc_default_roots.default_paths()
+        let result = default_paths()
 
         // Assert
         result
@@ -746,7 +748,7 @@ pub fn tests() -> TestSuite {
     group("doc_describe_config_error.name_not_found_message", [
       it("says that the name is missing", fn() {
         // Act
-        let result = doc_describe_config_error.name_not_found_message()
+        let result = name_not_found_message()
 
         // Assert
         result
@@ -760,7 +762,7 @@ pub fn tests() -> TestSuite {
     group("doc_describe_git_error.git_failure_message", [
       it("gives the exit status", fn() {
         // Act
-        let result = doc_describe_git_error.git_failure_message()
+        let result = git_failure_message()
 
         // Assert
         result
@@ -773,13 +775,13 @@ pub fn tests() -> TestSuite {
       it("finds the tag 1.0.0", fn() {
         // Arrange
         let assert Ok(directory) =
-          project.write_project("snippet_tag_exists", [
+          write_project("snippet_tag_exists", [
             #("src/app.gleam", "pub const name = \"app\"\n"),
           ])
-        let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
 
         // Act
-        let result = doc_tag_exists.has_first_release(directory)
+        let result = has_first_release(directory)
 
         // Assert
         result
@@ -792,13 +794,13 @@ pub fn tests() -> TestSuite {
       it("returns an empty diff for a file with no change", fn() {
         // Arrange
         let assert Ok(directory) =
-          project.write_project("snippet_diff_from_tag", [
+          write_project("snippet_diff_from_tag", [
             #("src/app.gleam", "pub const name = \"app\"\n"),
           ])
-        let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
 
         // Act
-        let result = doc_diff_from_tag.changes_since_first_release(directory)
+        let result = changes_since_first_release(directory)
 
         // Assert
         result
@@ -811,17 +813,17 @@ pub fn tests() -> TestSuite {
       it("returns an empty diff for a file with no change", fn() {
         // Arrange
         let assert Ok(directory) =
-          project.write_project("snippet_diff_between_tags", [
+          write_project("snippet_diff_between_tags", [
             #("src/app.gleam", "pub const name = \"app\"\n"),
             #("README.md", "# app\n"),
           ])
-        let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
         let assert Ok(Nil) =
-          simplifile.write(to: directory <> "/README.md", contents: "# App\n")
-        let assert Ok(Nil) = project.commit_again_and_tag(directory, "1.1.0")
+          write(to: directory <> "/README.md", contents: "# App\n")
+        let assert Ok(Nil) = commit_again_and_tag(directory, "1.1.0")
 
         // Act
-        let result = doc_diff_between_tags.changes_in_second_release(directory)
+        let result = changes_in_second_release(directory)
 
         // Assert
         result
@@ -834,13 +836,13 @@ pub fn tests() -> TestSuite {
       it("reads the file at the tag 1.0.0", fn() {
         // Arrange
         let assert Ok(directory) =
-          project.write_project("snippet_file_at_tag", [
+          write_project("snippet_file_at_tag", [
             #("src/app.gleam", "pub const name = \"app\"\n"),
           ])
-        let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
 
         // Act
-        let result = doc_file_at_tag.app_at_first_release(directory)
+        let result = app_at_first_release(directory)
 
         // Assert
         result
@@ -852,7 +854,7 @@ pub fn tests() -> TestSuite {
     group("doc_parse_old_code_heading.old_code_link", [
       it("reads the link of the badge", fn() {
         // Act
-        let result = doc_parse_old_code_heading.old_code_link()
+        let result = old_code_link()
 
         // Assert
         result
@@ -876,7 +878,7 @@ pub fn tests() -> TestSuite {
         |> should
         |> be_equal(
           Report(
-            ..check.empty_report(),
+            ..empty_report(),
             blocks_checked: 1,
             diff_blocks_checked: 0,
             problems: [
@@ -900,13 +902,13 @@ pub fn tests() -> TestSuite {
       it("lists the one tag", fn() {
         // Arrange
         let assert Ok(directory) =
-          project.write_project("snippet_run_git", [
+          write_project("snippet_run_git", [
             #("src/app.gleam", "pub const name = \"app\"\n"),
           ])
-        let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+        let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
 
         // Act
-        let result = doc_run_git.list_tags(directory)
+        let result = list_tags(directory)
 
         // Assert
         result

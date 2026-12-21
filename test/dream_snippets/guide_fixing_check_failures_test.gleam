@@ -4,7 +4,9 @@
 //// command uses, for the example project `my_app` 0.2.0 with no settings,
 //// and asserts the exact lines that the guide shows.
 
-import dream_snippets.{InvalidConfig, ListFailed, MissingRoot, ReadFailed}
+import dream_snippets.{
+  InvalidConfig, ListFailed, MissingRoot, ReadFailed, describe_error,
+}
 import dream_snippets/check.{
   type Project, type Reason, BlockDiffers, DiffLineNotFound, EmptyDiffBlock,
   ExampleNotInGuide, FilesAtTag, ForeignDependency, ForeignGuideLink,
@@ -21,57 +23,18 @@ import dream_snippets/check.{
   ReversedLineRange, UnclosedFence, UnknownPackage, UnlabelledFence,
   UnreadableFile, UnsafeOldCodeLink, UnsupportedPackageArgument, UntestedFile,
   UntitledGuide, WorkingTree, WrongDependencyRequirement, WrongDiffAnchor,
-  WrongGuideBadgeName, WrongGuideTag, WrongNewTag, WrongTag,
+  WrongGuideBadgeName, WrongGuideTag, WrongNewTag, WrongTag, describe_problem,
+  parse_snippet_link, path_digest,
 }
-import dream_snippets/config
+import dream_snippets/config.{parse}
 import dream_snippets/git.{GitFailed, GitNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, it}
-import fixtures/guide_project
-import gleam/list
-import gleam/string
-import simplifile
-
-const gleam_toml =
-  "name = \"my_app\"
-version = \"0.2.0\"
-repository = { type = \"github\", user = \"me\", repo = \"my_app\" }
-"
-
-const guide = "docs/guides/getting-started.md"
-
-const snippet = "test/snippets/guide_getting_started_greeting.gleam"
-
-const upgrading = "docs/guides/upgrading.md"
-
-fn project() -> Project {
-  let assert Ok(configuration) = config.parse(gleam_toml)
-  configuration.project
-}
-
-/// The lines that the command prints for problems in one file.
-fn lines(file: String, problems: List(#(Int, Reason))) -> List(String) {
-  let project = project()
-  list.map(problems, fn(problem) {
-    check.describe_problem(Problem(file, problem.0, problem.1), project)
-  })
-}
-
-/// The line that the command prints for a `gleam.toml` that `config.parse`
-/// cannot use.
-fn config_error_line(gleam_toml: String) -> String {
-  case config.parse(gleam_toml) {
-    Ok(_) -> "no error"
-    Error(error) ->
-      "error: " <> dream_snippets.describe_error(InvalidConfig(error))
-  }
-}
-
-/// The lines as the command prints them, each with a line break.
-fn printed_text(lines: List(String)) -> String {
-  string.concat(list.map(lines, fn(line) { line <> "\n" }))
-}
+import fixtures/guide_project.{output_file}
+import gleam/list.{append, map}
+import gleam/string.{concat}
+import simplifile.{Eacces, Enoent}
 
 pub fn tests() -> TestSuite {
   describe("fix a failed check guide", [
@@ -87,7 +50,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_heading_and_badge"))
+      |> be_equal(output_file("fixing_heading_and_badge"))
       |> or_fail_with("The badge messages should be the guide's")
     }),
     it("the badge link", fn() {
@@ -102,13 +65,13 @@ pub fn tests() -> TestSuite {
           ),
           #(5, WrongTag(found: "0.1.0", expected: "0.2.0")),
           #(5, MissingFile("test/snippets/greeting.gleam")),
-          #(5, UnreadableFile(snippet, simplifile.Eacces)),
+          #(5, UnreadableFile(snippet, Eacces)),
         ])
 
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_badge_link"))
+      |> be_equal(output_file("fixing_badge_link"))
       |> or_fail_with("The link messages should be the guide's")
     }),
     it("the badge link: links that are not blob links of the repository", fn() {
@@ -122,16 +85,14 @@ pub fn tests() -> TestSuite {
 
       // Act
       let results =
-        list.map(addresses, fn(address) {
-          check.parse_snippet_link(address, project().repository)
+        map(addresses, fn(address) {
+          parse_snippet_link(address, project().repository)
         })
 
       // Assert
       results
       |> should
-      |> be_equal(
-        list.map(addresses, fn(address) { Error(ForeignLink(address)) }),
-      )
+      |> be_equal(map(addresses, fn(address) { Error(ForeignLink(address)) }))
       |> or_fail_with("Each address should be a foreign link")
     }),
     it("the line range", fn() {
@@ -146,7 +107,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_line_range"))
+      |> be_equal(output_file("fixing_line_range"))
       |> or_fail_with("The line range messages should be the guide's")
     }),
     it("the code", fn() {
@@ -160,7 +121,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_code"))
+      |> be_equal(output_file("fixing_code"))
       |> or_fail_with("The code messages should be the guide's")
     }),
     it("the fences", fn() {
@@ -175,7 +136,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_fences"))
+      |> be_equal(output_file("fixing_fences"))
       |> or_fail_with("The fence messages should be the guide's")
     }),
     it("blocks of other languages", fn() {
@@ -191,7 +152,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_other_blocks"))
+      |> be_equal(output_file("fixing_other_blocks"))
       |> or_fail_with("The messages of other blocks should be the guide's")
     }),
     it("packages and dependency lines", fn() {
@@ -215,7 +176,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_packages"))
+      |> be_equal(output_file("fixing_packages"))
       |> or_fail_with("The package messages should be the guide's")
     }),
     it("the guide badge", fn() {
@@ -241,12 +202,12 @@ pub fn tests() -> TestSuite {
           #(5, UntitledGuide(guide)),
           #(12, GuideTextLink),
         ])
-        |> list.append(lines(guide, [#(3, GuideBadgeNotAllowed)]))
+        |> append(lines(guide, [#(3, GuideBadgeNotAllowed)]))
 
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_guide_badge"))
+      |> be_equal(output_file("fixing_guide_badge"))
       |> or_fail_with("The guide badge messages should be the guide's")
     }),
     it("the diff blocks", fn() {
@@ -266,7 +227,7 @@ pub fn tests() -> TestSuite {
             19,
             WrongDiffAnchor(
               "src/my_app.gleam",
-              "#diff-" <> check.path_digest("src/my_app.gleam"),
+              "#diff-" <> path_digest("src/my_app.gleam"),
             ),
           ),
           #(19, MissingOldTag("0.1.0")),
@@ -280,7 +241,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_diff_blocks"))
+      |> be_equal(output_file("fixing_diff_blocks"))
       |> or_fail_with("The diff messages should be the guide's")
     }),
     it("the code at an older release", fn() {
@@ -315,14 +276,14 @@ pub fn tests() -> TestSuite {
             ),
           ),
         ])
-        |> list.append(
+        |> append(
           lines("README.md", [#(5, OldCodeNotAllowed(["docs/guides"]))]),
         )
 
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_old_code"))
+      |> be_equal(output_file("fixing_old_code"))
       |> or_fail_with("The old code messages should be the guide's")
     }),
     it("the docs of an older release", fn() {
@@ -340,7 +301,7 @@ pub fn tests() -> TestSuite {
             DiffLineNotFound("src/my_app.gleam", "0.0.1", FilesAtTag("0.1.0")),
           ),
         ])
-        |> list.append(
+        |> append(
           lines("releases/release-0.3.0.md", [
             #(11, ReleaseNotBeforeVersion("0.3.0", "0.2.0")),
           ]),
@@ -349,7 +310,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_older_release"))
+      |> be_equal(output_file("fixing_older_release"))
       |> or_fail_with("The messages of old docs should be the guide's")
     }),
     it("a release notes file with another name", fn() {
@@ -360,7 +321,7 @@ pub fn tests() -> TestSuite {
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_release_notes_name"))
+      |> be_equal(output_file("fixing_release_notes_name"))
       |> or_fail_with("The name message should be the guide's")
     }),
     it("errors that stop the check", fn() {
@@ -387,21 +348,55 @@ pub fn tests() -> TestSuite {
           gleam_toml
           <> "\n[tools.dream_snippets]\nchecked_from_version = \"1.0\"\n",
         ),
-        "error: " <> dream_snippets.describe_error(MissingRoot("examples")),
-        "error: "
-          <> dream_snippets.describe_error(ReadFailed(
-          "gleam.toml",
-          simplifile.Enoent,
-        )),
-        "error: "
-          <> dream_snippets.describe_error(ListFailed("docs", simplifile.Eacces)),
+        "error: " <> describe_error(MissingRoot("examples")),
+        "error: " <> describe_error(ReadFailed("gleam.toml", Enoent)),
+        "error: " <> describe_error(ListFailed("docs", Eacces)),
       ]
 
       // Assert
       printed_text(printed)
       |> should
-      |> be_equal(guide_project.output_file("fixing_errors"))
+      |> be_equal(output_file("fixing_errors"))
       |> or_fail_with("The error lines should be the guide's")
     }),
   ])
+}
+
+const gleam_toml =
+  "name = \"my_app\"
+version = \"0.2.0\"
+repository = { type = \"github\", user = \"me\", repo = \"my_app\" }
+"
+
+const guide = "docs/guides/getting-started.md"
+
+const snippet = "test/snippets/guide_getting_started_greeting.gleam"
+
+const upgrading = "docs/guides/upgrading.md"
+
+fn project() -> Project {
+  let assert Ok(configuration) = parse(gleam_toml)
+  configuration.project
+}
+
+/// The lines that the command prints for problems in one file.
+fn lines(file: String, problems: List(#(Int, Reason))) -> List(String) {
+  let project = project()
+  map(problems, fn(problem) {
+    describe_problem(Problem(file, problem.0, problem.1), project)
+  })
+}
+
+/// The line that the command prints for a `gleam.toml` that `config.parse`
+/// cannot use.
+fn config_error_line(gleam_toml: String) -> String {
+  case parse(gleam_toml) {
+    Ok(_) -> "no error"
+    Error(error) -> "error: " <> describe_error(InvalidConfig(error))
+  }
+}
+
+/// The lines as the command prints them, each with a line break.
+fn printed_text(lines: List(String)) -> String {
+  concat(map(lines, fn(line) { line <> "\n" }))
 }

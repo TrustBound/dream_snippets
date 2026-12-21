@@ -15,7 +15,7 @@
 //// ends with the "tested snippet" badge. The badge links to a file in the
 //// GitHub repository of the project, at the tag of the release of the
 //// document (see "The release of a document" below), for example
-//// `https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/name.gleam#L8-L10`.
+//// `https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/name.gleam#L8-L10`.
 //// The block is that whole file, or exactly that line range, byte for byte.
 //// The tests of the project compile and run the file, so the code in the
 //// docs is code that works.
@@ -91,14 +91,24 @@
 //// real project and gives the real git to the context.
 
 import dream_snippets/git.{type GitError}
-import gleam/int
-import gleam/list
-import gleam/option.{type Option, None, Some}
-import gleam/order.{type Order}
-import gleam/result
-import gleam/string
-import gleam/uri
-import simplifile
+import gleam/int.{max, min, parse, to_base16, to_string}
+import gleam/list.{
+  all, any, append, chunk, drop, drop_while, filter, filter_map, find, find_map,
+  flat_map, flatten, fold, index_map, key_find, map_fold, sort, take, take_while,
+  try_map,
+}
+import gleam/option.{
+  type Option, None, Some, from_result, is_none, is_some, then, to_result,
+}
+import gleam/order.{type Order, Eq, Gt, Lt, break_tie, lazy_break_tie}
+import gleam/result.{is_error, lazy_unwrap, map_error, replace_error, try}
+import gleam/string.{
+  concat, drop_end, drop_start, ends_with, from_utf_codepoints, join, lowercase,
+  pop_grapheme, split, split_once, starts_with, to_graphemes, to_utf_codepoints,
+  trim, trim_end, trim_start, utf_codepoint_to_int,
+}
+import gleam/uri.{percent_decode}
+import simplifile.{type FileError, Eisdir, Enoent, Enotdir}
 
 // ---------------------------------------------------------------------------
 // Scope
@@ -297,7 +307,7 @@ pub type CheckContext {
   CheckContext(
     project: Project,
     checked_from_version: Version,
-    read_source: fn(String) -> Result(String, simplifile.FileError),
+    read_source: fn(String) -> Result(String, FileError),
     tag_exists: fn(String) -> Result(Bool, GitError),
     diff_from_tag: fn(String, String) -> Result(String, GitError),
     diff_between_tags: fn(String, String, String) -> Result(String, GitError),
@@ -323,7 +333,7 @@ pub type Reason {
   /// The linked file does not exist in this repository.
   MissingFile(path: String)
   /// The linked file exists but cannot be read.
-  UnreadableFile(path: String, reason: simplifile.FileError)
+  UnreadableFile(path: String, reason: FileError)
   /// The line anchor is not `#L<n>` or `#L<start>-L<end>`.
   MalformedLineRange(anchor: String)
   /// The line range starts after it ends.
@@ -723,18 +733,18 @@ type CommentKind {
 ///
 /// ## Examples
 ///
-/// ### Pick the release notes to check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_is_checked_release_notes.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Pick the release notes to check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_is_checked_release_notes.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{Version}
-/// import gleam/list
+/// import dream_snippets/check.{Version, is_checked_release_notes}
+/// import gleam/list.{map}
 ///
 /// pub fn checked_release_notes() -> List(Bool) {
 ///   let checked_from_version = Version(2, 0, 0, [])
 ///   // Returns [True, False, False]
-///   list.map(
+///   map(
 ///     ["releases/release-10.0.0.md", "releases/release-1.4.0.md", "README.md"],
-///     check.is_checked_release_notes(_, checked_from_version),
+///     is_checked_release_notes(_, checked_from_version),
 ///   )
 /// }
 /// ```
@@ -753,27 +763,27 @@ pub fn is_checked_release_notes(
 ///
 /// ## Examples
 ///
-/// ### Read the version of release notes <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_release_notes_version.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the version of release notes <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_release_notes_version.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Version}
+/// import dream_snippets/check.{type Version, release_notes_version}
 ///
 /// pub fn version_of_release_notes() -> Result(Version, Nil) {
 ///   // Returns Ok(Version(major: 3, minor: 0, patch: 0, pre_release: []))
-///   check.release_notes_version("releases/release-3.0.0.md")
+///   release_notes_version("releases/release-3.0.0.md")
 /// }
 /// ```
 pub fn release_notes_version(path: String) -> Result(Version, Nil) {
-  use version_text <- result.try(release_notes_version_text(path))
+  use version_text <- try(release_notes_version_text(path))
   parse_release_version(version_text)
 }
 
 /// The version in the name of a release notes file, as it is written
 /// there, for example `3.0.0-rc.1` from `releases/release-3.0.0-rc.1.md`.
 fn release_notes_version_text(path: String) -> Result(String, Nil) {
-  let file_name = path |> string.split("/") |> list.last |> result.unwrap(path)
-  use rest <- result.try(remove_prefix(file_name, "release-"))
-  use version_text <- result.try(remove_suffix(rest, ".md"))
+  let file_name = path |> split("/") |> list.last |> result.unwrap(path)
+  use rest <- try(remove_prefix(file_name, "release-"))
+  use version_text <- try(remove_suffix(rest, ".md"))
   use _version <- result.map(parse_release_version(version_text))
   version_text
 }
@@ -786,26 +796,26 @@ fn release_notes_version_text(path: String) -> Result(String, Nil) {
 ///
 /// ## Examples
 ///
-/// ### Read a pre-release version <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_release_version.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read a pre-release version <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_release_version.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Version}
+/// import dream_snippets/check.{type Version, parse_release_version}
 ///
 /// pub fn release_candidate_version() -> Result(Version, Nil) {
 ///   // Returns Ok(Version(major: 3, minor: 1, patch: 0, pre_release: [
 ///   //   AlphanumericIdentifier("rc"),
 ///   //   NumericIdentifier(1),
 ///   // ]))
-///   check.parse_release_version("3.1.0-rc.1")
+///   parse_release_version("3.1.0-rc.1")
 /// }
 /// ```
 pub fn parse_release_version(text: String) -> Result(Version, Nil) {
-  let #(core, pre_release_text) = case string.split_once(text, "-") {
+  let #(core, pre_release_text) = case split_once(text, "-") {
     Ok(#(core, pre_release_text)) -> #(core, Some(pre_release_text))
     Error(Nil) -> #(text, None)
   }
-  use pre_release <- result.try(parse_pre_release(pre_release_text))
-  case core |> string.split(".") |> list.try_map(parse_version_number) {
+  use pre_release <- try(parse_pre_release(pre_release_text))
+  case core |> split(".") |> try_map(parse_version_number) {
     Ok([major, minor, patch]) ->
       Ok(Version(major:, minor:, patch:, pre_release:))
     _ -> Error(Nil)
@@ -819,8 +829,8 @@ fn parse_pre_release(
     None -> Ok([])
     Some(identifiers) ->
       identifiers
-      |> string.split(".")
-      |> list.try_map(parse_pre_release_identifier)
+      |> split(".")
+      |> try_map(parse_pre_release_identifier)
   }
 }
 
@@ -841,8 +851,8 @@ const identifier_characters =
 const digit_characters = "0123456789"
 
 fn parse_version_number(text: String) -> Result(Int, Nil) {
-  use number <- result.try(int.parse(text))
-  case number >= 0 && int.to_string(number) == text {
+  use number <- try(parse(text))
+  case number >= 0 && to_string(number) == text {
     True -> Ok(number)
     False -> Error(Nil)
   }
@@ -858,24 +868,26 @@ fn parse_version_number(text: String) -> Result(Int, Nil) {
 ///
 /// ## Examples
 ///
-/// ### Compare two versions <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_compare_versions.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Compare two versions <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_compare_versions.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{AlphanumericIdentifier, NumericIdentifier, Version}
+/// import dream_snippets/check.{
+///   AlphanumericIdentifier, NumericIdentifier, Version, compare_versions,
+/// }
 /// import gleam/order.{type Order}
 ///
 /// pub fn compare_release_candidate() -> Order {
 ///   let release_candidate =
 ///     Version(2, 0, 0, [AlphanumericIdentifier("rc"), NumericIdentifier(1)])
 ///   // Returns order.Lt, because a pre-release comes before its release
-///   check.compare_versions(release_candidate, Version(2, 0, 0, []))
+///   compare_versions(release_candidate, Version(2, 0, 0, []))
 /// }
 /// ```
 pub fn compare_versions(first: Version, second: Version) -> Order {
   int.compare(first.major, second.major)
-  |> order.break_tie(int.compare(first.minor, second.minor))
-  |> order.break_tie(int.compare(first.patch, second.patch))
-  |> order.lazy_break_tie(fn() {
+  |> break_tie(int.compare(first.minor, second.minor))
+  |> break_tie(int.compare(first.patch, second.patch))
+  |> lazy_break_tie(fn() {
     compare_pre_releases(first.pre_release, second.pre_release)
   })
 }
@@ -886,9 +898,9 @@ fn compare_pre_releases(
   second: List(PreReleaseIdentifier),
 ) -> Order {
   case first, second {
-    [], [] -> order.Eq
-    [], _ -> order.Gt
-    _, [] -> order.Lt
+    [], [] -> Eq
+    [], _ -> Gt
+    _, [] -> Lt
     _, _ -> compare_identifiers(first, second)
   }
 }
@@ -898,14 +910,12 @@ fn compare_identifiers(
   second: List(PreReleaseIdentifier),
 ) -> Order {
   case first, second {
-    [], [] -> order.Eq
-    [], _ -> order.Lt
-    _, [] -> order.Gt
+    [], [] -> Eq
+    [], _ -> Lt
+    _, [] -> Gt
     [first_identifier, ..first_rest], [second_identifier, ..second_rest] ->
       compare_identifier(first_identifier, second_identifier)
-      |> order.lazy_break_tie(fn() {
-        compare_identifiers(first_rest, second_rest)
-      })
+      |> lazy_break_tie(fn() { compare_identifiers(first_rest, second_rest) })
   }
 }
 
@@ -916,8 +926,8 @@ fn compare_identifier(
   case first, second {
     NumericIdentifier(first_number), NumericIdentifier(second_number) ->
       int.compare(first_number, second_number)
-    NumericIdentifier(_), AlphanumericIdentifier(_) -> order.Lt
-    AlphanumericIdentifier(_), NumericIdentifier(_) -> order.Gt
+    NumericIdentifier(_), AlphanumericIdentifier(_) -> Lt
+    AlphanumericIdentifier(_), NumericIdentifier(_) -> Gt
     AlphanumericIdentifier(first_text), AlphanumericIdentifier(second_text) ->
       string.compare(first_text, second_text)
   }
@@ -926,11 +936,11 @@ fn compare_identifier(
 /// Tells whether a version text is a release before another version text.
 /// A text that is not a version is not before any version.
 fn is_release_before(release: String, version: String) -> Bool {
-  release_order(release, version) == Ok(order.Lt)
+  release_order(release, version) == Ok(Lt)
 }
 
 fn release_order(release: String, version: String) -> Result(Order, Nil) {
-  use release_version <- result.try(parse_release_version(release))
+  use release_version <- try(parse_release_version(release))
   use project_version <- result.map(parse_release_version(version))
   compare_versions(release_version, project_version)
 }
@@ -971,8 +981,8 @@ fn release_code(
   context: CheckContext,
 ) -> Result(CodeSource, Reason) {
   case release_order(release, version) {
-    Ok(order.Eq) -> Ok(WorkingTree)
-    Ok(order.Lt) -> require_release_tag(release, context)
+    Ok(Eq) -> Ok(WorkingTree)
+    Ok(Lt) -> require_release_tag(release, context)
     _ -> Error(ReleaseNotBeforeVersion(release:, version:))
   }
 }
@@ -989,7 +999,7 @@ fn require_release_tag(
 }
 
 fn is_checked_version(version: Version, checked_from_version: Version) -> Bool {
-  compare_versions(version, checked_from_version) != order.Lt
+  compare_versions(version, checked_from_version) != Lt
 }
 
 /// Checks the changelog. Its sections start at `## [<name>]` lines outside
@@ -1007,14 +1017,14 @@ fn is_checked_version(version: Version, checked_from_version: Version) -> Bool {
 ///
 /// ## Examples
 ///
-/// ### Check a changelog <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_check_changelog.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Check a changelog <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_changelog.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// import dream_snippets/check.{
-///   type Report, CheckContext, GitHubRepository, Project, Version,
+///   type Report, CheckContext, GitHubRepository, Project, Version, check_changelog,
 /// }
-/// import dream_snippets/git
-/// import simplifile
+/// import dream_snippets/git.{GitNotFound}
+/// import simplifile.{read}
 ///
 /// pub fn check_my_changelog() -> Report {
 ///   let project =
@@ -1032,13 +1042,11 @@ fn is_checked_version(version: Version, checked_from_version: Version) -> Bool {
 ///     CheckContext(
 ///       project:,
 ///       checked_from_version: Version(1, 0, 0, []),
-///       read_source: simplifile.read,
-///       tag_exists: fn(_tag) { Error(git.GitNotFound) },
-///       diff_from_tag: fn(_tag, _path) { Error(git.GitNotFound) },
-///       diff_between_tags: fn(_old_tag, _new_tag, _path) {
-///         Error(git.GitNotFound)
-///       },
-///       file_at_tag: fn(_tag, _path) { Error(git.GitNotFound) },
+///       read_source: read,
+///       tag_exists: fn(_tag) { Error(GitNotFound) },
+///       diff_from_tag: fn(_tag, _path) { Error(GitNotFound) },
+///       diff_between_tags: fn(_old_tag, _new_tag, _path) { Error(GitNotFound) },
+///       file_at_tag: fn(_tag, _path) { Error(GitNotFound) },
 ///     )
 ///   let changelog =
 ///     "# Changelog\n\n## [Unreleased]\n\n```gleam\nnew_code()\n```\n\n"
@@ -1046,7 +1054,7 @@ fn is_checked_version(version: Version, checked_from_version: Version) -> Bool {
 ///   // Returns Report(..empty_report(), blocks_checked: 1, problems: [
 ///   //   Problem(file: "CHANGELOG.md", line: 5, reason: MissingBadgeHeading),
 ///   // ])
-///   check.check_changelog("CHANGELOG.md", changelog, context)
+///   check_changelog("CHANGELOG.md", changelog, context)
 /// }
 /// ```
 pub fn check_changelog(
@@ -1056,7 +1064,7 @@ pub fn check_changelog(
 ) -> Report {
   numbered_lines(text, 1)
   |> changelog_sections
-  |> list.filter(fn(section) {
+  |> filter(fn(section) {
     is_checked_section(section.name, context.checked_from_version)
   })
   |> list.map(fn(section) {
@@ -1076,13 +1084,13 @@ pub fn check_changelog(
 fn changelog_sections(lines: List(Line)) -> List(ChangelogSection) {
   let headings =
     prose_lines(lines, [])
-    |> list.filter_map(fn(line) {
+    |> filter_map(fn(line) {
       changelog_section_name(line.text)
       |> result.map(fn(name) { #(line.number, name) })
     })
   lines
-  |> list.fold([], fn(sections, line) {
-    add_changelog_line(sections, line, list.key_find(headings, line.number))
+  |> fold([], fn(sections, line) {
+    add_changelog_line(sections, line, key_find(headings, line.number))
   })
   |> list.map(fn(section) {
     ChangelogSection(..section, lines: list.reverse(section.lines))
@@ -1123,10 +1131,10 @@ fn is_checked_section(
 /// The version that a changelog section names, or `None` when its name is
 /// not a version.
 fn section_version(name: Option(String)) -> Option(String) {
-  option.then(name, fn(name) {
+  then(name, fn(name) {
     parse_release_version(name)
     |> result.replace(name)
-    |> option.from_result
+    |> from_result
   })
 }
 
@@ -1135,19 +1143,19 @@ fn section_version(name: Option(String)) -> Option(String) {
 ///
 /// ## Examples
 ///
-/// ### Read the name of a changelog section <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_changelog_section_name.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the name of a changelog section <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_changelog_section_name.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{changelog_section_name}
 ///
 /// pub fn section_name() -> Result(String, Nil) {
 ///   // Returns Ok("3.0.0")
-///   check.changelog_section_name("## [3.0.0] - 2026-11-20")
+///   changelog_section_name("## [3.0.0] - 2026-11-20")
 /// }
 /// ```
 pub fn changelog_section_name(text: String) -> Result(String, Nil) {
-  use rest <- result.try(remove_prefix(text, "## ["))
-  use #(name, _after) <- result.map(string.split_once(rest, "]"))
+  use rest <- try(remove_prefix(text, "## ["))
+  use #(name, _after) <- result.map(split_once(rest, "]"))
   name
 }
 
@@ -1156,16 +1164,16 @@ pub fn changelog_section_name(text: String) -> Result(String, Nil) {
 ///
 /// ## Examples
 ///
-/// ### Pick the changelog sections to check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_is_checked_changelog_section.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Pick the changelog sections to check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_is_checked_changelog_section.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{Version}
-/// import gleam/list
+/// import dream_snippets/check.{Version, is_checked_changelog_section}
+/// import gleam/list.{map}
 ///
 /// pub fn checked_sections() -> List(Bool) {
 ///   let checked_from_version = Version(1, 0, 0, [])
 ///   // Returns [True, False, True]
-///   list.map(["Unreleased", "0.9.0", "1.2.0"], check.is_checked_changelog_section(
+///   map(["Unreleased", "0.9.0", "1.2.0"], is_checked_changelog_section(
 ///     _,
 ///     checked_from_version,
 ///   ))
@@ -1182,15 +1190,15 @@ pub fn is_checked_changelog_section(
 }
 
 fn remove_prefix(text: String, prefix: String) -> Result(String, Nil) {
-  case string.starts_with(text, prefix) {
-    True -> Ok(string.drop_start(text, string.length(prefix)))
+  case starts_with(text, prefix) {
+    True -> Ok(drop_start(text, string.length(prefix)))
     False -> Error(Nil)
   }
 }
 
 fn remove_suffix(text: String, suffix: String) -> Result(String, Nil) {
-  case string.ends_with(text, suffix) {
-    True -> Ok(string.drop_end(text, string.length(suffix)))
+  case ends_with(text, suffix) {
+    True -> Ok(drop_end(text, string.length(suffix)))
     False -> Error(Nil)
   }
 }
@@ -1307,10 +1315,10 @@ type TemplateScan {
 ///
 /// ## Examples
 ///
-/// ### Find a missing section <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_check_release_notes_template.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find a missing section <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_release_notes_template.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Problem}
+/// import dream_snippets/check.{type Problem, check_release_notes_template}
 ///
 /// pub fn check_my_release_notes() -> List(Problem) {
 ///   let release_notes =
@@ -1335,7 +1343,7 @@ type TemplateScan {
 ///   //     reason: MissingReleaseNotesSection("Community"),
 ///   //   ),
 ///   // ]
-///   check.check_release_notes_template("releases/release-1.2.0.md", release_notes)
+///   check_release_notes_template("releases/release-1.2.0.md", release_notes)
 /// }
 /// ```
 pub fn check_release_notes_template(
@@ -1344,22 +1352,22 @@ pub fn check_release_notes_template(
 ) -> List(Problem) {
   let lines = numbered_lines(text, 1)
   let prose = prose_lines(lines, [])
-  let headings = list.filter_map(prose, heading_at(_, "## "))
+  let headings = filter_map(prose, heading_at(_, "## "))
   let first_section_line =
     headings
     |> list.first
     |> result.map(fn(heading) { heading.line })
     |> result.unwrap(list.length(lines) + 1)
   let walk =
-    list.fold(headings, TemplateScan([], None, []), fn(walk, heading) {
+    fold(headings, TemplateScan([], None, []), fn(walk, heading) {
       add_section_heading(file, walk, heading)
     })
-  list.flatten([
+  flatten([
     title_problems(file, lines),
     release_date_problems(file, prose, first_section_line),
     list.reverse(walk.problems),
     missing_section_problems(file, walk.found),
-    list.flat_map(list.reverse(walk.found), fn(section) {
+    flat_map(list.reverse(walk.found), fn(section) {
       subsection_problems(file, prose, section)
     }),
   ])
@@ -1388,11 +1396,11 @@ fn prose_line(line: Line, rest: List(Line), kept: List(Line)) -> List(Line) {
 /// Reads a heading that starts with `marker`, such as `## `.
 fn heading_at(line: Line, marker: String) -> Result(HeadingLine, Nil) {
   use rest <- result.map(remove_prefix(line.text, marker))
-  let name = case string.split_once(rest, " <") {
+  let name = case split_once(rest, " <") {
     Ok(#(name, _html)) -> name
     Error(Nil) -> rest
   }
-  HeadingLine(line: line.number, name: string.trim(name))
+  HeadingLine(line: line.number, name: trim(name))
 }
 
 fn title_problems(file: String, lines: List(Line)) -> List(Problem) {
@@ -1413,8 +1421,8 @@ fn title_problems(file: String, lines: List(Line)) -> List(Problem) {
 fn is_release_notes_title(title: String, version: String) -> Bool {
   title
   |> remove_prefix("# ")
-  |> result.try(remove_suffix(_, " " <> version <> release_notes_title_end))
-  |> result.map(fn(name) { string.trim(name) != "" })
+  |> try(remove_suffix(_, " " <> version <> release_notes_title_end))
+  |> result.map(fn(name) { trim(name) != "" })
   |> result.unwrap(False)
 }
 
@@ -1424,10 +1432,10 @@ fn release_date_problems(
   first_section_line: Int,
 ) -> List(Problem) {
   let has_release_date =
-    list.any(prose, fn(line) {
+    any(prose, fn(line) {
       line.number > 1
       && line.number < first_section_line
-      && string.starts_with(line.text, release_date_prefix)
+      && starts_with(line.text, release_date_prefix)
     })
   case has_release_date {
     True -> []
@@ -1436,15 +1444,13 @@ fn release_date_problems(
 }
 
 fn indexed_template() -> List(#(Int, TemplateSection)) {
-  list.index_map(release_notes_template, fn(section, index) {
-    #(index, section)
-  })
+  index_map(release_notes_template, fn(section, index) { #(index, section) })
 }
 
 fn template_place(name: String) -> Result(Int, Nil) {
   indexed_template()
-  |> list.find(fn(entry) {
-    list.any({ entry.1 }.choices, fn(choice) { choice.name == name })
+  |> find(fn(entry) {
+    any({ entry.1 }.choices, fn(choice) { choice.name == name })
   })
   |> result.map(fn(entry) { entry.0 })
 }
@@ -1482,7 +1488,7 @@ fn add_known_section(
   walk: TemplateScan,
   section: FoundSection,
 ) -> TemplateScan {
-  case list.find(walk.found, fn(earlier) { earlier.place == section.place }) {
+  case find(walk.found, fn(earlier) { earlier.place == section.place }) {
     Ok(earlier) ->
       add_template_problem(
         walk,
@@ -1540,9 +1546,9 @@ fn missing_section_problems(
   found: List(FoundSection),
 ) -> List(Problem) {
   indexed_template()
-  |> list.filter(fn(entry) {
+  |> filter(fn(entry) {
     { entry.1 }.presence == RequiredSection
-    && !list.any(found, fn(section) { section.place == entry.0 })
+    && !any(found, fn(section) { section.place == entry.0 })
   })
   |> list.map(fn(entry) {
     Problem(file:, line: 1, reason: missing_section_reason(entry.1))
@@ -1566,12 +1572,12 @@ fn subsection_problems(
 ) -> List(Problem) {
   let present =
     prose
-    |> list.drop_while(fn(line) { line.number <= section.line })
-    |> list.take_while(fn(line) { result.is_error(heading_at(line, "## ")) })
-    |> list.filter_map(heading_at(_, "### "))
+    |> drop_while(fn(line) { line.number <= section.line })
+    |> take_while(fn(line) { is_error(heading_at(line, "## ")) })
+    |> filter_map(heading_at(_, "### "))
     |> list.map(fn(heading) { heading.name })
   required_subsections(section.name)
-  |> list.filter(fn(name) { !list.contains(present, name) })
+  |> filter(fn(name) { !list.contains(present, name) })
   |> list.map(fn(name) {
     Problem(
       file:,
@@ -1586,8 +1592,8 @@ fn subsection_problems(
 
 fn required_subsections(name: String) -> List(String) {
   release_notes_template
-  |> list.flat_map(fn(section) { section.choices })
-  |> list.find(fn(choice) { choice.name == name })
+  |> flat_map(fn(section) { section.choices })
+  |> find(fn(choice) { choice.name == name })
   |> result.map(fn(choice) { choice.subsections })
   |> result.unwrap([])
 }
@@ -1601,11 +1607,12 @@ fn required_subsections(name: String) -> List(String) {
 ///
 /// ## Examples
 ///
-/// ### Sort problems by file and line <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_sort_problems.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Sort problems by file and line <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_sort_problems.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// import dream_snippets/check.{
 ///   type Problem, MissingBadgeHeading, MissingReleaseDate, Problem, UnclosedFence,
+///   sort_problems,
 /// }
 ///
 /// pub fn sorted_problems() -> List(Problem) {
@@ -1614,7 +1621,7 @@ fn required_subsections(name: String) -> List(String) {
 ///   //   Problem("README.md", 2, MissingReleaseDate),
 ///   //   Problem("README.md", 9, MissingBadgeHeading),
 ///   // ]
-///   check.sort_problems([
+///   sort_problems([
 ///     Problem("README.md", 9, MissingBadgeHeading),
 ///     Problem("CHANGELOG.md", 4, UnclosedFence),
 ///     Problem("README.md", 2, MissingReleaseDate),
@@ -1622,11 +1629,11 @@ fn required_subsections(name: String) -> List(String) {
 /// }
 /// ```
 pub fn sort_problems(problems: List(Problem)) -> List(Problem) {
-  list.sort(problems, compare_problems)
+  sort(problems, compare_problems)
 }
 
 fn compare_problems(first: Problem, second: Problem) -> Order {
-  order.break_tie(
+  break_tie(
     string.compare(first.file, second.file),
     int.compare(first.line, second.line),
   )
@@ -1641,23 +1648,25 @@ fn compare_problems(first: Problem, second: Problem) -> Order {
 ///
 /// ## Examples
 ///
-/// ### Write the summary line <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_summary.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Write the summary line <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_summary.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{
+///   Problem, Report, UnlabelledFence, empty_report, summary,
+/// }
 ///
 /// pub fn summary_line() -> String {
 ///   let report =
-///     check.Report(
-///       ..check.empty_report(),
+///     Report(
+///       ..empty_report(),
 ///       blocks_checked: 12,
 ///       diff_blocks_checked: 2,
 ///       command_blocks_checked: 1,
 ///       output_blocks_checked: 4,
-///       problems: [check.Problem("README.md", 3, check.UnlabelledFence)],
+///       problems: [Problem("README.md", 3, UnlabelledFence)],
 ///     )
 ///   // Returns "12 blocks and 2 diff blocks checked in 9 files, 1 problem; 0 file blocks, 1 command block and 4 output blocks checked; 0 illustration blocks"
-///   check.summary(report, 9)
+///   summary(report, 9)
 /// }
 /// ```
 pub fn summary(report: Report, files: Int) -> String {
@@ -1685,7 +1694,7 @@ fn counted(number: Int, noun: String) -> String {
     1 -> ""
     _ -> "s"
   }
-  int.to_string(number) <> " " <> noun <> plural_end
+  to_string(number) <> " " <> noun <> plural_end
 }
 
 /// Describes a problem in one line, as `file:line: reason`. A control
@@ -1694,10 +1703,12 @@ fn counted(number: Int, noun: String) -> String {
 ///
 /// ## Examples
 ///
-/// ### Describe a problem in one line <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_describe_problem.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Describe a problem in one line <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_describe_problem.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{GitHubRepository, Problem, Project, UnclosedFence}
+/// import dream_snippets/check.{
+///   GitHubRepository, Problem, Project, UnclosedFence, describe_problem,
+/// }
 ///
 /// pub fn problem_line() -> String {
 ///   let project =
@@ -1712,14 +1723,14 @@ fn counted(number: Int, noun: String) -> String {
 ///       dependencies: [],
 ///     )
 ///   // Returns "README.md:14: this code fence has no closing fence"
-///   check.describe_problem(Problem("README.md", 14, UnclosedFence), project)
+///   describe_problem(Problem("README.md", 14, UnclosedFence), project)
 /// }
 /// ```
 pub fn describe_problem(problem: Problem, project: Project) -> String {
   one_line(
     problem.file
     <> ":"
-    <> int.to_string(problem.line)
+    <> to_string(problem.line)
     <> ": "
     <> reason_text(problem.reason, project),
   )
@@ -1736,32 +1747,32 @@ pub fn describe_problem(problem: Problem, project: Project) -> String {
 ///
 /// ## Examples
 ///
-/// ### Keep a message on one line <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_one_line.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Keep a message on one line <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_one_line.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{one_line}
 ///
 /// pub fn visible_line_break() -> String {
 ///   // Returns "found \\n where \" was expected", with a backslash and an n in
 ///   // place of the line break
-///   check.one_line("found \n where \" was expected")
+///   one_line("found \n where \" was expected")
 /// }
 /// ```
 pub fn one_line(text: String) -> String {
   text
-  |> string.to_utf_codepoints
+  |> to_utf_codepoints
   |> list.map(visible_codepoint)
-  |> string.concat
+  |> concat
 }
 
 fn visible_codepoint(codepoint: UtfCodepoint) -> String {
-  case string.utf_codepoint_to_int(codepoint) {
+  case utf_codepoint_to_int(codepoint) {
     0x0A -> "\\n"
     0x0D -> "\\r"
     0x09 -> "\\t"
     number if number < 0x20 || number >= 0x7F && number < 0xA0 ->
-      "\\u{" <> int.to_base16(number) <> "}"
-    _ -> string.from_utf_codepoints([codepoint])
+      "\\u{" <> to_base16(number) <> "}"
+    _ -> from_utf_codepoints([codepoint])
   }
 }
 
@@ -1809,14 +1820,14 @@ fn no_diff_text(path: String, old_tag: String, new_side: CodeSource) -> String {
 ///
 /// ## Examples
 ///
-/// ### Get the address of a repository <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_repository_url.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Get the address of a repository <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_repository_url.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{GitHubRepository}
+/// import dream_snippets/check.{GitHubRepository, repository_url}
 ///
 /// pub fn dream_url() -> String {
 ///   // Returns "https://github.com/TrustBound/dream"
-///   check.repository_url(GitHubRepository(owner: "TrustBound", name: "dream"))
+///   repository_url(GitHubRepository(owner: "TrustBound", name: "dream"))
 /// }
 /// ```
 pub fn repository_url(repository: GitHubRepository) -> String {
@@ -1827,10 +1838,12 @@ pub fn repository_url(repository: GitHubRepository) -> String {
 ///
 /// ## Examples
 ///
-/// ### Describe why a block fails <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_describe_reason.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Describe why a block fails <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_describe_reason.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{GitHubRepository, Project, WrongTag}
+/// import dream_snippets/check.{
+///   GitHubRepository, Project, WrongTag, describe_reason,
+/// }
 ///
 /// pub fn wrong_tag_reason() -> String {
 ///   let project =
@@ -1846,7 +1859,7 @@ pub fn repository_url(repository: GitHubRepository) -> String {
 ///     )
 ///   // Returns "the badge link uses the tag 1.1.0, but this file must link at the
 ///   // tag 1.2.0 (the docs of my_app use the version in gleam.toml)"
-///   check.describe_reason(WrongTag(found: "1.1.0", expected: "1.2.0"), project)
+///   describe_reason(WrongTag(found: "1.1.0", expected: "1.2.0"), project)
 /// }
 /// ```
 pub fn describe_reason(reason: Reason, project: Project) -> String {
@@ -1883,21 +1896,21 @@ fn reason_text(reason: Reason, project: Project) -> String {
       "the line anchor " <> anchor <> " is not #L<n> or #L<start>-L<end>"
     ReversedLineRange(start:, end:) ->
       "the line range starts at line "
-      <> int.to_string(start)
+      <> to_string(start)
       <> ", after its end at line "
-      <> int.to_string(end)
+      <> to_string(end)
     LineRangePastEnd(end:, line_count:) ->
       "the line range ends at line "
-      <> int.to_string(end)
+      <> to_string(end)
       <> ", but the file has "
-      <> int.to_string(line_count)
+      <> to_string(line_count)
       <> " lines"
     BlockDiffers(path:, anchor:, first_difference_line:) ->
       "the code block is not the same as "
       <> path
       <> anchor
       <> "; the first difference is at line "
-      <> int.to_string(first_difference_line)
+      <> to_string(first_difference_line)
     HiddenGleamCode(language:) ->
       "this line looks like Gleam code in "
       <> describe_fence_language(language)
@@ -1970,7 +1983,7 @@ fn reason_text(reason: Reason, project: Project) -> String {
     RepeatedReleaseNotesSection(section:, first_line:) ->
       quoted_section(section)
       <> " is in the file again (first at line "
-      <> int.to_string(first_line)
+      <> to_string(first_line)
       <> "), but the template has each section one time at most"
       <> template_pointer(project)
     ConflictingReleaseNotesSections(section:, other:) ->
@@ -1986,7 +1999,7 @@ fn reason_text(reason: Reason, project: Project) -> String {
       <> template_pointer(project)
     MissingReleaseNotesChoice(sections:) ->
       "neither "
-      <> sections |> list.map(quoted_section) |> string.join(" nor ")
+      <> sections |> list.map(quoted_section) |> join(" nor ")
       <> " is in the file, but the template requires one of them"
       <> template_pointer(project)
     MisnamedReleaseNotes ->
@@ -2021,7 +2034,7 @@ fn reason_text(reason: Reason, project: Project) -> String {
       "the guide badge links to "
       <> path
       <> ", but it must link to a .md file under "
-      <> string.join(guides, " or ")
+      <> join(guides, " or ")
     MissingGuideAnchor(path:) ->
       "the guide badge link to "
       <> path
@@ -2060,7 +2073,7 @@ fn reason_text(reason: Reason, project: Project) -> String {
       "this heading has the code at an older release badge and another badge, but a heading with that badge has no other badge"
     OldCodeNotAllowed(guides:) ->
       "the code at an older release badge is only allowed in the guides under "
-      <> string.join(guides, " or ")
+      <> join(guides, " or ")
       <> " and in release notes, because the README, the changelog and doc comments show only code of the current version"
     UnsafeOldCodeLink(tag:, path:) ->
       "the tag "
@@ -2087,7 +2100,7 @@ fn reason_text(reason: Reason, project: Project) -> String {
       <> " at the tag "
       <> tag
       <> "; the first difference is at line "
-      <> int.to_string(first_difference_line)
+      <> to_string(first_difference_line)
     MissingReleaseTag(tag:) ->
       "this block is in the docs of the release "
       <> tag
@@ -2170,7 +2183,7 @@ fn badge_pointer(project: Project) -> String {
 fn describe_paths(paths: List(String)) -> String {
   case paths {
     [] -> "none is set"
-    _ -> string.join(paths, ", ")
+    _ -> join(paths, ", ")
   }
 }
 
@@ -2192,7 +2205,7 @@ fn describe_fence_language(language: String) -> String {
 }
 
 fn merge_reports(reports: List(Report)) -> Report {
-  list.fold(reports, empty_report(), add_report)
+  fold(reports, empty_report(), add_report)
 }
 
 /// Adds the counts and the problems of two reports. The problems of
@@ -2200,18 +2213,18 @@ fn merge_reports(reports: List(Report)) -> Report {
 ///
 /// ## Examples
 ///
-/// ### Add two reports <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_add_report.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Add two reports <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_add_report.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Report}
+/// import dream_snippets/check.{type Report, add_report, empty_report}
 ///
 /// pub fn two_reports() -> Report {
-///   let first = check.Report(..check.empty_report(), blocks_checked: 2)
-///   let second = check.Report(..check.empty_report(), output_blocks_checked: 1)
+///   let first = check.Report(..empty_report(), blocks_checked: 2)
+///   let second = check.Report(..empty_report(), output_blocks_checked: 1)
 ///   // Returns Report(blocks_checked: 2, diff_blocks_checked: 0,
 ///   //   file_blocks_checked: 0, command_blocks_checked: 0,
 ///   //   output_blocks_checked: 1, illustration_blocks: 0, problems: [])
-///   check.add_report(first, second)
+///   add_report(first, second)
 /// }
 /// ```
 pub fn add_report(total: Report, report: Report) -> Report {
@@ -2224,7 +2237,7 @@ pub fn add_report(total: Report, report: Report) -> Report {
     output_blocks_checked: total.output_blocks_checked
       + report.output_blocks_checked,
     illustration_blocks: total.illustration_blocks + report.illustration_blocks,
-    problems: list.append(total.problems, report.problems),
+    problems: append(total.problems, report.problems),
   )
 }
 
@@ -2254,14 +2267,14 @@ fn problems_report(problems: List(Problem)) -> Report {
 ///
 /// ## Examples
 ///
-/// ### Check one document <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_check_markdown.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Check one document <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_check_markdown.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// import dream_snippets/check.{
-///   type Report, CheckContext, GitHubRepository, Project, Version,
+///   type Report, CheckContext, GitHubRepository, Project, Version, check_markdown,
 /// }
-/// import dream_snippets/git
-/// import simplifile
+/// import dream_snippets/git.{GitNotFound}
+/// import simplifile.{read}
 ///
 /// pub fn check_guide(guide: String) -> Report {
 ///   let project =
@@ -2279,15 +2292,13 @@ fn problems_report(problems: List(Problem)) -> Report {
 ///     CheckContext(
 ///       project:,
 ///       checked_from_version: Version(1, 0, 0, []),
-///       read_source: simplifile.read,
-///       tag_exists: fn(_tag) { Error(git.GitNotFound) },
-///       diff_from_tag: fn(_tag, _path) { Error(git.GitNotFound) },
-///       diff_between_tags: fn(_old_tag, _new_tag, _path) {
-///         Error(git.GitNotFound)
-///       },
-///       file_at_tag: fn(_tag, _path) { Error(git.GitNotFound) },
+///       read_source: read,
+///       tag_exists: fn(_tag) { Error(GitNotFound) },
+///       diff_from_tag: fn(_tag, _path) { Error(GitNotFound) },
+///       diff_between_tags: fn(_old_tag, _new_tag, _path) { Error(GitNotFound) },
+///       file_at_tag: fn(_tag, _path) { Error(GitNotFound) },
 ///     )
-///   check.check_markdown("docs/guide.md", guide, context)
+///   check_markdown("docs/guide.md", guide, context)
 /// }
 /// ```
 pub fn check_markdown(
@@ -2338,13 +2349,13 @@ pub fn check_markdown(
 ///
 /// ## Examples
 ///
-/// ### Find a missing guide badge <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_check_readme.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find a missing guide badge <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_readme.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// import dream_snippets/check.{
-///   type Report, CheckContext, GitHubRepository, Project, Version,
+///   type Report, CheckContext, GitHubRepository, Project, Version, check_readme,
 /// }
-/// import dream_snippets/git
+/// import dream_snippets/git.{GitNotFound}
 ///
 /// pub fn check_my_readme() -> Report {
 ///   let project =
@@ -2363,12 +2374,10 @@ pub fn check_markdown(
 ///       project:,
 ///       checked_from_version: Version(1, 0, 0, []),
 ///       read_source: fn(_path) { Ok("pub const answer = 42\n") },
-///       tag_exists: fn(_tag) { Error(git.GitNotFound) },
-///       diff_from_tag: fn(_tag, _path) { Error(git.GitNotFound) },
-///       diff_between_tags: fn(_old_tag, _new_tag, _path) {
-///         Error(git.GitNotFound)
-///       },
-///       file_at_tag: fn(_tag, _path) { Error(git.GitNotFound) },
+///       tag_exists: fn(_tag) { Error(GitNotFound) },
+///       diff_from_tag: fn(_tag, _path) { Error(GitNotFound) },
+///       diff_between_tags: fn(_old_tag, _new_tag, _path) { Error(GitNotFound) },
+///       file_at_tag: fn(_tag, _path) { Error(GitNotFound) },
 ///     )
 ///   let heading =
 ///     "### The answer <a href=\"https://github.com/me/my_app/blob/1.2.0/test/snippets/answer.gleam\"><img align=\"right\" alt=\"Tested snippet\" src=\"https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square\"></a>"
@@ -2377,7 +2386,7 @@ pub fn check_markdown(
 ///   // Returns Report(..empty_report(), blocks_checked: 1, problems: [
 ///   //   Problem(file: "README.md", line: 3, reason: MissingGuideBadge),
 ///   // ])
-///   check.check_readme("README.md", readme, context)
+///   check_readme("README.md", readme, context)
 /// }
 /// ```
 pub fn check_readme(
@@ -2417,11 +2426,12 @@ pub fn check_readme(
 ///
 /// ## Examples
 ///
-/// ### Check release notes <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_check_release_notes.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Check release notes <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_release_notes.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// import dream_snippets/check.{
 ///   type Report, CheckContext, GitHubRepository, Project, Version,
+///   check_release_notes,
 /// }
 /// import gleam/option.{Some}
 ///
@@ -2463,7 +2473,7 @@ pub fn check_readme(
 ///   //   Problem(file, 1, MissingReleaseNotesSection("Community")),
 ///   // ])
 ///   // where file is "releases/release-1.2.0.md"
-///   check.check_release_notes("releases/release-1.2.0.md", notes, context)
+///   check_release_notes("releases/release-1.2.0.md", notes, context)
 /// }
 /// ```
 pub fn check_release_notes(
@@ -2471,7 +2481,7 @@ pub fn check_release_notes(
   text: String,
   context: CheckContext,
 ) -> Report {
-  let named_version = option.from_result(release_notes_version_text(file))
+  let named_version = from_result(release_notes_version_text(file))
   let rules =
     DocumentRules(
       guide_badge: GuideBadgeForbidden,
@@ -2490,10 +2500,7 @@ pub fn check_release_notes(
     )
   Report(
     ..report,
-    problems: list.append(
-      report.problems,
-      check_release_notes_template(file, text),
-    ),
+    problems: append(report.problems, check_release_notes_template(file, text)),
   )
 }
 
@@ -2508,14 +2515,15 @@ pub fn check_release_notes(
 ///
 /// ## Examples
 ///
-/// ### Check the doc comments of a source file <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_check_gleam_source.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Check the doc comments of a source file <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_gleam_source.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// import dream_snippets/check.{
 ///   type Report, CheckContext, GitHubRepository, Project, Version,
+///   check_gleam_source,
 /// }
-/// import dream_snippets/git
-/// import simplifile
+/// import dream_snippets/git.{GitNotFound}
+/// import simplifile.{read}
 ///
 /// pub fn check_my_source() -> Report {
 ///   let project =
@@ -2533,13 +2541,11 @@ pub fn check_release_notes(
 ///     CheckContext(
 ///       project:,
 ///       checked_from_version: Version(1, 0, 0, []),
-///       read_source: simplifile.read,
-///       tag_exists: fn(_tag) { Error(git.GitNotFound) },
-///       diff_from_tag: fn(_tag, _path) { Error(git.GitNotFound) },
-///       diff_between_tags: fn(_old_tag, _new_tag, _path) {
-///         Error(git.GitNotFound)
-///       },
-///       file_at_tag: fn(_tag, _path) { Error(git.GitNotFound) },
+///       read_source: read,
+///       tag_exists: fn(_tag) { Error(GitNotFound) },
+///       diff_from_tag: fn(_tag, _path) { Error(GitNotFound) },
+///       diff_between_tags: fn(_old_tag, _new_tag, _path) { Error(GitNotFound) },
+///       file_at_tag: fn(_tag, _path) { Error(GitNotFound) },
 ///     )
 ///   let source =
 ///     "/// Says hello.
@@ -2554,7 +2560,7 @@ pub fn check_release_notes(
 ///   // Returns Report(..empty_report(), blocks_checked: 1, problems: [
 ///   //   Problem(file: "src/app.gleam", line: 3, reason: MissingBadgeHeading),
 ///   // ])
-///   check.check_gleam_source("src/app.gleam", source, context)
+///   check_gleam_source("src/app.gleam", source, context)
 /// }
 /// ```
 pub fn check_gleam_source(
@@ -2564,8 +2570,8 @@ pub fn check_gleam_source(
 ) -> Report {
   numbered_lines(text, 1)
   |> list.map(classify_comment_line)
-  |> list.chunk(by: fn(classified) { classified.0 })
-  |> list.filter_map(comment_run)
+  |> chunk(by: fn(classified) { classified.0 })
+  |> filter_map(comment_run)
   |> list.map(fn(run) {
     let rules =
       DocumentRules(
@@ -2582,14 +2588,14 @@ pub fn check_gleam_source(
 ///
 /// ## Examples
 ///
-/// ### Start with an empty report <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_empty_report.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Start with an empty report <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_empty_report.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{empty_report}
 ///
 /// pub fn no_problems() -> Int {
 ///   // Returns 0
-///   check.empty_report().blocks_checked
+///   empty_report().blocks_checked
 /// }
 /// ```
 pub fn empty_report() -> Report {
@@ -2606,23 +2612,23 @@ pub fn empty_report() -> Report {
 
 fn numbered_lines(text: String, first_number: Int) -> List(Line) {
   text
-  |> string.split("\n")
-  |> list.index_map(fn(line_text, index) {
+  |> split("\n")
+  |> index_map(fn(line_text, index) {
     Line(number: first_number + index, text: line_text)
   })
 }
 
 fn classify_comment_line(line: Line) -> #(CommentKind, Line) {
-  let code = string.trim_start(line.text)
+  let code = trim_start(line.text)
   let kind = comment_kind(code)
   let prefix_length = case kind {
     ModuleComment -> 4
     ItemComment -> 3
     NotDocComment -> 0
   }
-  let comment_text = string.drop_start(code, prefix_length)
-  let text = case string.starts_with(comment_text, " ") {
-    True -> string.drop_start(comment_text, 1)
+  let comment_text = drop_start(code, prefix_length)
+  let text = case starts_with(comment_text, " ") {
+    True -> drop_start(comment_text, 1)
     False -> comment_text
   }
   #(kind, Line(..line, text:))
@@ -2694,7 +2700,7 @@ fn scan_line(
             )
           }),
           closing_line: closing_line_number(line, raw_content, closing),
-          closed: option.is_some(closing),
+          closed: is_some(closing),
         )
       let report =
         add_report(
@@ -2702,7 +2708,7 @@ fn scan_line(
           check_block(block, above, after, rules, file, context),
         )
       let above =
-        list.flatten([
+        flatten([
           option_to_list(closing),
           list.reverse(raw_content),
           [line],
@@ -2735,7 +2741,7 @@ fn closing_line_number(
 }
 
 fn parse_fence_opener(text: String) -> Option(FenceOpener) {
-  let trimmed = string.trim_start(text)
+  let trimmed = trim_start(text)
   let indent = string.length(text) - string.length(trimmed)
   let backticks = count_leading(trimmed, "`", 0)
   let tildes = count_leading(trimmed, "~", 0)
@@ -2752,7 +2758,7 @@ fn fence_opener(
   marker: String,
   length: Int,
 ) -> Option(FenceOpener) {
-  let info = string.trim(string.drop_start(trimmed, length))
+  let info = trim(drop_start(trimmed, length))
   case marker == "`" && string.contains(info, "`") {
     True -> None
     False ->
@@ -2778,29 +2784,26 @@ pub const illustration_mark = "illustration"
 ///
 /// ## Examples
 ///
-/// ### Read the kind of each fence <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_classify_fence.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the kind of each fence <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_classify_fence.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type BlockKind}
-/// import gleam/list
+/// import dream_snippets/check.{type BlockKind, classify_fence}
+/// import gleam/list.{map}
 ///
 /// pub fn fence_kinds() -> List(BlockKind) {
 ///   // Returns [GleamBlock, CommandBlock("sh"), OutputBlock,
 ///   //   IllustrationBlock("text"), FileBlock("yaml"), UnlabelledBlock]
-///   list.map(
-///     ["gleam", "sh", "text", "text illustration", "yaml", ""],
-///     check.classify_fence,
-///   )
+///   map(["gleam", "sh", "text", "text illustration", "yaml", ""], classify_fence)
 /// }
 /// ```
 pub fn classify_fence(info: String) -> BlockKind {
   let words =
     info
-    |> string.split(" ")
-    |> list.filter(fn(word) { word != "" })
+    |> split(" ")
+    |> filter(fn(word) { word != "" })
   case words {
     [] -> UnlabelledBlock
-    [language, ..rest] -> classify_language(string.lowercase(language), rest)
+    [language, ..rest] -> classify_language(lowercase(language), rest)
   }
 }
 
@@ -2817,7 +2820,7 @@ fn classify_language(language: String, rest: List(String)) -> BlockKind {
 }
 
 fn count_leading(text: String, character: String, count: Int) -> Int {
-  case string.pop_grapheme(text) {
+  case pop_grapheme(text) {
     Ok(#(first, rest)) if first == character ->
       count_leading(rest, character, count + 1)
     _ -> count
@@ -2825,7 +2828,7 @@ fn count_leading(text: String, character: String, count: Int) -> Int {
 }
 
 fn is_fence_closer(text: String, opener: FenceOpener) -> Bool {
-  let trimmed = string.trim(text)
+  let trimmed = trim(text)
   let run = count_leading(trimmed, opener.marker, 0)
   run >= opener.length && run == string.length(trimmed)
 }
@@ -2858,7 +2861,7 @@ fn split_fence_at(
 /// Removes up to `indent` leading spaces, as Markdown does for the lines
 /// of an indented fence.
 fn remove_indent(text: String, indent: Int) -> String {
-  string.drop_start(text, int.min(indent, count_leading(text, " ", 0)))
+  drop_start(text, min(indent, count_leading(text, " ", 0)))
 }
 
 // ---------------------------------------------------------------------------
@@ -2957,7 +2960,7 @@ fn check_block(
       ])
   }
   let text_links = guide_text_link_problems(after, context.project.guides, file)
-  add_report(problems_report(list.append(unclosed, text_links)), report)
+  add_report(problems_report(append(unclosed, text_links)), report)
 }
 
 /// The lines under a block, up to the next heading or code fence, that
@@ -2968,11 +2971,11 @@ fn guide_text_link_problems(
   file: String,
 ) -> List(Problem) {
   after
-  |> list.take_while(fn(line) {
-    result.is_error(heading_text(string.trim_start(line.text)))
-    && option.is_none(parse_fence_opener(line.text))
+  |> take_while(fn(line) {
+    is_error(heading_text(trim_start(line.text)))
+    && is_none(parse_fence_opener(line.text))
   })
-  |> list.filter(fn(line) { is_guide_text_link(line.text, guides) })
+  |> filter(fn(line) { is_guide_text_link(line.text, guides) })
   |> list.map(fn(line) {
     Problem(file:, line: line.number, reason: GuideTextLink)
   })
@@ -2983,10 +2986,10 @@ fn guide_text_link_problems(
 /// it starts with `<sub>📖`, ends with `</sub>`, and links to a path under
 /// one of the guide directories.
 fn is_guide_text_link(text: String, guides: List(String)) -> Bool {
-  let trimmed = string.trim(text)
-  string.starts_with(trimmed, guide_text_link_start)
-  && string.ends_with(trimmed, "</sub>")
-  && list.any(guides, fn(directory) {
+  let trimmed = trim(text)
+  starts_with(trimmed, guide_text_link_start)
+  && ends_with(trimmed, "</sub>")
+  && any(guides, fn(directory) {
     let directory = remove_trailing_slashes(directory) <> "/"
     string.contains(trimmed, "](" <> directory)
     || string.contains(trimmed, "/" <> directory)
@@ -3010,7 +3013,7 @@ fn proven_without_badge(
     True -> linked(kind)
     False ->
       shape_problems()
-      |> result.lazy_unwrap(fn() {
+      |> lazy_unwrap(fn() {
         [Problem(file:, line: block.opening_line, reason: missing_proof(kind))]
       })
   }
@@ -3043,7 +3046,7 @@ fn hidden_gleam(
   language: String,
   file: String,
 ) -> List(Problem) {
-  case list.find(block.content, fn(line) { looks_like_gleam(line.text) }) {
+  case find(block.content, fn(line) { looks_like_gleam(line.text) }) {
     Ok(line) -> [
       Problem(file:, line: line.number, reason: HiddenGleamCode(language)),
     ]
@@ -3076,7 +3079,7 @@ fn check_linked_block(
     None -> [at_block(missing_proof(kind))]
     Some(line) -> check_heading(line, block, kind, rules, file, context)
   }
-  list.append(heading_problems, old_line_below)
+  append(heading_problems, old_line_below)
 }
 
 /// The problem of a link of a block of `kind` to `path`: a block of
@@ -3097,24 +3100,24 @@ fn tested_file_reasons(
 ///
 /// ## Examples
 ///
-/// ### Find the files that a file block can link to <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_is_tested_file.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find the files that a file block can link to <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_is_tested_file.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
-/// import gleam/list
+/// import dream_snippets/check.{is_tested_file}
+/// import gleam/list.{map}
 ///
 /// pub fn tested_paths() -> List(Bool) {
 ///   // Returns [True, True, False]
-///   list.map(
+///   map(
 ///     [".github/workflows/ci.yml", "Makefile", "docs/example.yml"],
-///     check.is_tested_file(_, ["test", ".github/", "Makefile"]),
+///     is_tested_file(_, ["test", ".github/", "Makefile"]),
 ///   )
 /// }
 /// ```
 pub fn is_tested_file(path: String, tested_files: List(String)) -> Bool {
-  list.any(tested_files, fn(tested) {
+  any(tested_files, fn(tested) {
     let tested = remove_trailing_slashes(tested)
-    path == tested || string.starts_with(path, tested <> "/")
+    path == tested || starts_with(path, tested <> "/")
   })
 }
 
@@ -3136,7 +3139,7 @@ fn line_or_next_after_blank(line: Line, rest: List(Line)) -> Option(Line) {
 }
 
 fn is_blank(text: String) -> Bool {
-  string.trim(text) == ""
+  trim(text) == ""
 }
 
 fn is_old_tested_source_line(text: String) -> Bool {
@@ -3146,7 +3149,7 @@ fn is_old_tested_source_line(text: String) -> Bool {
 fn old_tested_source_line(line: Option(Line), file: String) -> List(Problem) {
   line
   |> option_to_list
-  |> list.filter(fn(found) { is_old_tested_source_line(found.text) })
+  |> filter(fn(found) { is_old_tested_source_line(found.text) })
   |> list.map(fn(found) {
     Problem(file:, line: found.number, reason: OldTestedSourceLine)
   })
@@ -3189,7 +3192,7 @@ fn example_heading_problems(
   let at_line = fn(line) { fn(reason) { Problem(file:, line:, reason:) } }
   let parsed =
     parse_example_heading(heading.text)
-    |> result.try(fn(example) {
+    |> try(fn(example) {
       parse_snippet_link(example.snippet_address, context.project.repository)
       |> result.map(fn(link) { #(example, link) })
     })
@@ -3199,9 +3202,9 @@ fn example_heading_problems(
     ]
     Error(reason) -> [at_line(block.opening_line)(reason)]
     Ok(#(example, link)) ->
-      list.append(
+      append(
         list.map(
-          list.append(
+          append(
             tested_file_reasons(kind, link.path, context.project),
             check_link(link, block, rules.release, context),
           ),
@@ -3223,14 +3226,14 @@ fn example_heading_problems(
 ///
 /// ## Examples
 ///
-/// ### Read the badge of a heading <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_badge_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the badge of a heading <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_badge_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Reason}
+/// import dream_snippets/check.{type Reason, parse_badge_heading}
 ///
 /// pub fn badge_address() -> Result(String, Reason) {
 ///   // Returns Ok("https://github.com/me/my_app/blob/1.2.0/test/snippets/hello.gleam")
-///   check.parse_badge_heading(
+///   parse_badge_heading(
 ///     "### Say hello <a href=\"https://github.com/me/my_app/blob/1.2.0/test/snippets/hello.gleam\"><img align=\"right\" alt=\"Tested snippet\" src=\"https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square\"></a>",
 ///   )
 /// }
@@ -3245,14 +3248,14 @@ pub fn parse_badge_heading(text: String) -> Result(String, Reason) {
 ///
 /// ## Examples
 ///
-/// ### Read the diff badge of a heading <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_diff_badge_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the diff badge of a heading <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_diff_badge_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Reason}
+/// import dream_snippets/check.{type Reason, parse_diff_badge_heading}
 ///
 /// pub fn diff_badge_address() -> Result(String, Reason) {
 ///   // Returns Ok("https://github.com/me/my_app/compare/1.1.0...1.2.0#diff-8b96d7e46c8e7f38e04701586133706ffc625db241b80e9c73922c10b89804f8")
-///   check.parse_diff_badge_heading(
+///   parse_diff_badge_heading(
 ///     "### Rename the function <a href=\"https://github.com/me/my_app/compare/1.1.0...1.2.0#diff-8b96d7e46c8e7f38e04701586133706ffc625db241b80e9c73922c10b89804f8\"><img align=\"right\" alt=\"Tested diff\" src=\"https://img.shields.io/badge/%F0%9F%A7%AA_tested-diff-lightgreen.svg?style=flat-square\"></a>",
 ///   )
 /// }
@@ -3273,10 +3276,12 @@ pub fn parse_diff_badge_heading(text: String) -> Result(String, Reason) {
 ///
 /// ## Examples
 ///
-/// ### Read both badges of a README heading <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_example_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read both badges of a README heading <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_example_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type ExampleHeading, type Reason}
+/// import dream_snippets/check.{
+///   type ExampleHeading, type Reason, parse_example_heading,
+/// }
 ///
 /// pub fn example_heading() -> Result(ExampleHeading, Reason) {
 ///   // Returns Ok(ExampleHeading(
@@ -3287,7 +3292,7 @@ pub fn parse_diff_badge_heading(text: String) -> Result(String, Reason) {
 ///   //     title: Some("Guide: Hello"),
 ///   //   ),
 ///   // ))
-///   check.parse_example_heading(
+///   parse_example_heading(
 ///     "### Say hello <a href=\"https://github.com/me/my_app/blob/1.2.0/test/snippets/hello.gleam\"><img align=\"right\" alt=\"Tested snippet\" src=\"https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square\"></a> <a href=\"https://github.com/me/my_app/blob/1.2.0/docs/guides/hello.md#say-hello\"><img align=\"right\" alt=\"Guide: Hello\" title=\"Guide: Hello\" src=\"https://img.shields.io/badge/%F0%9F%93%96_read-guide-blue.svg?style=flat-square\"></a>",
 ///   )
 /// }
@@ -3298,13 +3303,13 @@ pub fn parse_diff_badge_heading(text: String) -> Result(String, Reason) {
 /// The `Reason` of `parse_badge_heading` when the tested snippet badge is
 /// missing or not in the exact format.
 pub fn parse_example_heading(text: String) -> Result(ExampleHeading, Reason) {
-  let trimmed = string.trim(text)
-  let parts = string.split(trimmed, badge_start)
+  let trimmed = trim(text)
+  let parts = split(trimmed, badge_start)
   let last = list.last(parts) |> result.unwrap("")
   let before_last =
     parts
-    |> list.take(list.length(parts) - 1)
-    |> string.join(badge_start)
+    |> take(list.length(parts) - 1)
+    |> join(badge_start)
   case string.contains(last, guide_badge_marker) {
     True -> example_heading(before_last, guide_badge_from(last))
     False -> example_heading(trimmed, guide_badge_elsewhere(trimmed))
@@ -3326,17 +3331,14 @@ fn example_heading(
 /// no `"`.
 fn guide_badge_from(badge: String) -> GuideBadgeFound {
   let parsed = {
-    use before_end <- result.try(remove_suffix(badge, guide_badge_image_end))
-    use #(address, names) <- result.try(string.split_once(
-      before_end,
-      guide_badge_image_start,
-    ))
-    let #(alt, title) = case string.split_once(names, guide_badge_title_start) {
+    use before_end <- try(remove_suffix(badge, guide_badge_image_end))
+    use #(address, names) <- try(split_once(before_end, guide_badge_image_start))
+    let #(alt, title) = case split_once(names, guide_badge_title_start) {
       Ok(#(alt, title)) -> #(alt, Some(title))
       Error(Nil) -> #(names, None)
     }
     let parts = [address, alt, option.unwrap(title, "")]
-    case address == "" || list.any(parts, string.contains(_, "\"")) {
+    case address == "" || any(parts, string.contains(_, "\"")) {
       True -> Error(Nil)
       False -> Ok(GuideBadgeLink(address:, alt:, title:))
     }
@@ -3359,10 +3361,12 @@ fn guide_badge_elsewhere(heading: String) -> GuideBadgeFound {
 ///
 /// ## Examples
 ///
-/// ### Read a guide link <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_guide_link.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read a guide link <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_guide_link.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type GuideLink, type Reason, GitHubRepository}
+/// import dream_snippets/check.{
+///   type GuideLink, type Reason, GitHubRepository, parse_guide_link,
+/// }
 ///
 /// pub fn guide_link() -> Result(GuideLink, Reason) {
 ///   // Returns Ok(GuideLink(
@@ -3370,7 +3374,7 @@ fn guide_badge_elsewhere(heading: String) -> GuideBadgeFound {
 ///   //   path: "docs/guides/hello.md",
 ///   //   anchor: "say-hello",
 ///   // ))
-///   check.parse_guide_link(
+///   parse_guide_link(
 ///     "https://github.com/me/my_app/blob/1.2.0/docs/guides/hello.md#say-hello",
 ///     GitHubRepository(owner: "me", name: "my_app"),
 ///   )
@@ -3390,19 +3394,19 @@ pub fn parse_guide_link(
     GuideLink(
       tag: link.tag,
       path: link.path,
-      anchor: string.drop_start(link.anchor, 1),
+      anchor: drop_start(link.anchor, 1),
     )
   })
-  |> result.replace_error(ForeignGuideLink(address))
+  |> replace_error(ForeignGuideLink(address))
 }
 
 fn parse_heading_with_badge(
   text: String,
   kind: BadgeKind,
 ) -> Result(String, Reason) {
-  let trimmed = string.trim(text)
+  let trimmed = trim(text)
   let hashes = count_leading(trimmed, "#", 0)
-  case is_heading_line(trimmed, hashes), string.split(trimmed, badge_start) {
+  case is_heading_line(trimmed, hashes), split(trimmed, badge_start) {
     False, _ -> Error(missing_badge_reason(kind))
     True, [_no_badge] -> Error(badge_absent_reason(trimmed, kind))
     True, parts -> badge_address(parts, hashes, kind)
@@ -3412,9 +3416,7 @@ fn parse_heading_with_badge(
 /// Tells whether a trimmed line that starts with `hashes` `#` characters
 /// is a Markdown heading: 1 to 6 `#`, then a space.
 fn is_heading_line(trimmed: String, hashes: Int) -> Bool {
-  hashes >= 1
-  && hashes <= 6
-  && string.starts_with(string.drop_start(trimmed, hashes), " ")
+  hashes >= 1 && hashes <= 6 && starts_with(drop_start(trimmed, hashes), " ")
 }
 
 fn badge_end_for(kind: BadgeKind) -> String {
@@ -3460,13 +3462,13 @@ fn badge_address(
   let badge = list.last(parts) |> result.unwrap("")
   let title =
     parts
-    |> list.take(list.length(parts) - 1)
-    |> string.join(badge_start)
-    |> string.drop_start(hashes)
-    |> string.trim
-  use address <- result.try(
+    |> take(list.length(parts) - 1)
+    |> join(badge_start)
+    |> drop_start(hashes)
+    |> trim
+  use address <- try(
     remove_suffix(badge, badge_end_for(kind))
-    |> result.replace_error(badge_mismatch_reason(badge, kind)),
+    |> replace_error(badge_mismatch_reason(badge, kind)),
   )
   case title == "" || address == "" || string.contains(address, "\"") {
     True -> Error(malformed_badge_reason(kind))
@@ -3488,10 +3490,12 @@ fn badge_mismatch_reason(badge: String, kind: BadgeKind) -> Reason {
 ///
 /// ## Examples
 ///
-/// ### Read a snippet link with a line range <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_snippet_link.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read a snippet link with a line range <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_snippet_link.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Reason, type SnippetLink, GitHubRepository}
+/// import dream_snippets/check.{
+///   type Reason, type SnippetLink, GitHubRepository, parse_snippet_link,
+/// }
 ///
 /// pub fn snippet_link() -> Result(SnippetLink, Reason) {
 ///   // Returns Ok(SnippetLink(
@@ -3499,7 +3503,7 @@ fn badge_mismatch_reason(badge: String, kind: BadgeKind) -> Reason {
 ///   //   path: "test/snippets/hello.gleam",
 ///   //   anchor: "#L3-L5",
 ///   // ))
-///   check.parse_snippet_link(
+///   parse_snippet_link(
 ///     "https://github.com/me/my_app/blob/1.2.0/test/snippets/hello.gleam#L3-L5",
 ///     GitHubRepository(owner: "me", name: "my_app"),
 ///   )
@@ -3514,13 +3518,13 @@ pub fn parse_snippet_link(
   address: String,
   repository: GitHubRepository,
 ) -> Result(SnippetLink, Reason) {
-  use after_prefix <- result.try(
+  use after_prefix <- try(
     remove_prefix(address, repository_url(repository) <> "/blob/")
-    |> result.replace_error(ForeignLink(address)),
+    |> replace_error(ForeignLink(address)),
   )
-  use #(tag, path_and_anchor) <- result.try(
-    string.split_once(after_prefix, "/")
-    |> result.replace_error(ForeignLink(address)),
+  use #(tag, path_and_anchor) <- try(
+    split_once(after_prefix, "/")
+    |> replace_error(ForeignLink(address)),
   )
   let #(path, anchor) = split_anchor(path_and_anchor)
   case is_repository_path(path) {
@@ -3530,14 +3534,14 @@ pub fn parse_snippet_link(
 }
 
 fn split_anchor(text: String) -> #(String, String) {
-  case string.split_once(text, "#") {
+  case split_once(text, "#") {
     Ok(#(path, fragment)) -> #(path, "#" <> fragment)
     Error(Nil) -> #(text, "")
   }
 }
 
 fn is_repository_path(path: String) -> Bool {
-  let segments = string.split(path, "/")
+  let segments = split(path, "/")
   path != ""
   && !string.contains(path, "?")
   && !list.contains(segments, "..")
@@ -3551,14 +3555,16 @@ fn is_repository_path(path: String) -> Bool {
 ///
 /// ## Examples
 ///
-/// ### Read a line range <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_line_selection.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read a line range <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_line_selection.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type LineSelection, type Reason}
+/// import dream_snippets/check.{
+///   type LineSelection, type Reason, parse_line_selection,
+/// }
 ///
 /// pub fn line_range() -> Result(LineSelection, Reason) {
 ///   // Returns Ok(LineRange(start: 3, end: 5))
-///   check.parse_line_selection("#L3-L5")
+///   parse_line_selection("#L3-L5")
 /// }
 /// ```
 pub fn parse_line_selection(anchor: String) -> Result(LineSelection, Reason) {
@@ -3573,7 +3579,7 @@ fn parse_line_range(
   lines: String,
   anchor: String,
 ) -> Result(LineSelection, Reason) {
-  let numbers = case string.split_once(lines, "-L") {
+  let numbers = case split_once(lines, "-L") {
     Ok(#(start, end)) -> #(parse_line_number(start), parse_line_number(end))
     Error(Nil) -> #(parse_line_number(lines), parse_line_number(lines))
   }
@@ -3586,8 +3592,8 @@ fn parse_line_range(
 }
 
 fn parse_line_number(text: String) -> Result(Int, Nil) {
-  use number <- result.try(int.parse(text))
-  case number > 0 && int.to_string(number) == text {
+  use number <- try(parse(text))
+  case number > 0 && to_string(number) == text {
     True -> Ok(number)
     False -> Error(Nil)
   }
@@ -3609,9 +3615,9 @@ fn check_link(
   }
   let content_problems =
     release.code
-    |> result.try(compare_code(link, block, _, context))
+    |> try(compare_code(link, block, _, context))
     |> result_to_reasons
-  list.append(tag_problems, content_problems)
+  append(tag_problems, content_problems)
 }
 
 /// Compares a block with the file or line range of its link, read from
@@ -3622,9 +3628,9 @@ fn compare_code(
   code: CodeSource,
   context: CheckContext,
 ) -> Result(Nil, Reason) {
-  use selection <- result.try(parse_line_selection(link.anchor))
-  use source <- result.try(read_code(code, link.path, context))
-  use difference <- result.try(first_block_difference(source, selection, block))
+  use selection <- try(parse_line_selection(link.anchor))
+  use source <- try(read_code(code, link.path, context))
+  use difference <- try(first_block_difference(source, selection, block))
   case difference, code {
     None, _ -> Ok(Nil)
     Some(line), WorkingTree ->
@@ -3653,16 +3659,13 @@ fn read_code(
   case code {
     WorkingTree ->
       context.read_source(path)
-      |> result.map_error(fn(error) { source_error_reason(path, error) })
+      |> map_error(fn(error) { source_error_reason(path, error) })
     FilesAtTag(tag:) -> {
-      use Nil <- result.try(require(
-        is_safe_path(path),
-        UnsafeOldCodeLink(tag:, path:),
-      ))
-      use found <- result.try(
-        context.file_at_tag(tag, path) |> result.map_error(GitUnavailable),
+      use Nil <- try(require(is_safe_path(path), UnsafeOldCodeLink(tag:, path:)))
+      use found <- try(
+        context.file_at_tag(tag, path) |> map_error(GitUnavailable),
       )
-      option.to_result(found, MissingFileAtTag(path:, tag:))
+      to_result(found, MissingFileAtTag(path:, tag:))
     }
   }
 }
@@ -3678,17 +3681,16 @@ fn first_block_difference(
   use expected <- result.map(expected_lines(source, selection, block))
   let block_lines = list.map(block.content, fn(line) { line.text })
   let actual = case selection {
-    WholeFile -> list.append(block_lines, [""])
+    WholeFile -> append(block_lines, [""])
     LineRange(..) -> block_lines
   }
   first_difference(actual, expected, 0)
   |> option.map(document_line(block, _))
 }
 
-fn source_error_reason(path: String, error: simplifile.FileError) -> Reason {
+fn source_error_reason(path: String, error: FileError) -> Reason {
   case error {
-    simplifile.Enoent | simplifile.Eisdir | simplifile.Enotdir ->
-      MissingFile(path)
+    Enoent | Eisdir | Enotdir -> MissingFile(path)
     _ -> UnreadableFile(path:, reason: error)
   }
 }
@@ -3713,7 +3715,7 @@ fn expected_lines(
 }
 
 fn whole_file_lines(source: String, block: FencedBlock) -> List(String) {
-  let lines = string.split(source, "\n")
+  let lines = split(source, "\n")
   case starts_with_module_comment(block) {
     True -> lines
     False -> without_module_comment(lines)
@@ -3722,14 +3724,13 @@ fn whole_file_lines(source: String, block: FencedBlock) -> List(String) {
 
 fn starts_with_module_comment(block: FencedBlock) -> Bool {
   case block.content {
-    [first, ..] -> string.starts_with(first.text, "////")
+    [first, ..] -> starts_with(first.text, "////")
     [] -> False
   }
 }
 
 fn without_module_comment(lines: List(String)) -> List(String) {
-  let rest =
-    list.drop_while(lines, fn(line) { string.starts_with(line, "////") })
+  let rest = drop_while(lines, fn(line) { starts_with(line, "////") })
   case list.length(rest) == list.length(lines), rest {
     True, _ -> lines
     False, ["", ..after_blank] -> after_blank
@@ -3746,18 +3747,18 @@ fn range_lines(
   let line_count = list.length(lines)
   case end > line_count {
     True -> Error(LineRangePastEnd(end:, line_count:))
-    False -> Ok(lines |> list.drop(start - 1) |> list.take(end - start + 1))
+    False -> Ok(lines |> drop(start - 1) |> take(end - start + 1))
   }
 }
 
 /// The lines of a file as GitHub numbers them: a final newline does not
 /// start another line.
 fn source_lines(source: String) -> List(String) {
-  let content = case string.ends_with(source, "\n") {
-    True -> string.drop_end(source, 1)
+  let content = case ends_with(source, "\n") {
+    True -> drop_end(source, 1)
     False -> source
   }
-  string.split(content, "\n")
+  split(content, "\n")
 }
 
 fn first_difference(
@@ -3775,7 +3776,7 @@ fn first_difference(
 }
 
 fn document_line(block: FencedBlock, index: Int) -> Int {
-  case list.drop(block.content, index) {
+  case drop(block.content, index) {
     [line, ..] -> line.number
     [] -> block.closing_line
   }
@@ -3827,7 +3828,7 @@ fn guide_link_reasons(
   case parse_guide_link(address, context.project.repository) {
     Error(reason) -> [reason]
     Ok(link) ->
-      list.append(
+      append(
         guide_tag_reasons(link, release.tag),
         check_guide(link, name, snippet, context),
       )
@@ -3860,7 +3861,7 @@ fn check_guide(
   case read_guide(link, context) {
     Error(reason) -> [reason]
     Ok(guide) ->
-      list.append(
+      append(
         check_guide_section(guide, link, snippet, context) |> result_to_reasons,
         guide_name_reasons(guide, link.path, name),
       )
@@ -3872,16 +3873,13 @@ fn read_guide(
   context: CheckContext,
 ) -> Result(String, Reason) {
   let guides = context.project.guides
-  use Nil <- result.try(require(
+  use Nil <- try(require(
     is_guide_path(link.path, guides),
     NotAGuidePath(path: link.path, guides:),
   ))
-  use Nil <- result.try(require(
-    link.anchor != "",
-    MissingGuideAnchor(link.path),
-  ))
+  use Nil <- try(require(link.anchor != "", MissingGuideAnchor(link.path)))
   context.read_source(link.path)
-  |> result.map_error(fn(error) { guide_error_reason(link.path, error) })
+  |> map_error(fn(error) { guide_error_reason(link.path, error) })
 }
 
 fn check_guide_section(
@@ -3890,7 +3888,7 @@ fn check_guide_section(
   snippet: SnippetLink,
   context: CheckContext,
 ) -> Result(Nil, Reason) {
-  use Nil <- result.try(require(
+  use Nil <- try(require(
     list.contains(heading_anchors(guide), decode_anchor(link.anchor)),
     GuideAnchorNotFound(path: link.path, anchor: link.anchor),
   ))
@@ -3924,8 +3922,8 @@ fn guide_name_reasons(
 fn guide_title(markdown: String) -> Result(String, Nil) {
   numbered_lines(markdown, 1)
   |> prose_lines([])
-  |> list.find_map(fn(line) {
-    case string.starts_with(line.text, "# ") {
+  |> find_map(fn(line) {
+    case starts_with(line.text, "# ") {
       True -> heading_text(line.text)
       False -> Error(Nil)
     }
@@ -3944,24 +3942,24 @@ fn require(condition: Bool, reason: Reason) -> Result(Nil, Reason) {
 ///
 /// ## Examples
 ///
-/// ### Find the guides <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_is_guide_path.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find the guides <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_is_guide_path.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
-/// import gleam/list
+/// import dream_snippets/check.{is_guide_path}
+/// import gleam/list.{map}
 ///
 /// pub fn guide_paths() -> List(Bool) {
 ///   // Returns [True, False, False]
-///   list.map(
+///   map(
 ///     ["docs/guides/hello.md", "docs/hello.md", "docs/guides/hello.txt"],
-///     check.is_guide_path(_, ["docs/guides/"]),
+///     is_guide_path(_, ["docs/guides/"]),
 ///   )
 /// }
 /// ```
 pub fn is_guide_path(path: String, guides: List(String)) -> Bool {
-  string.ends_with(path, ".md")
-  && list.any(guides, fn(directory) {
-    string.starts_with(path, remove_trailing_slashes(directory) <> "/")
+  ends_with(path, ".md")
+  && any(guides, fn(directory) {
+    starts_with(path, remove_trailing_slashes(directory) <> "/")
   })
 }
 
@@ -3972,7 +3970,7 @@ fn remove_trailing_slashes(path: String) -> String {
   }
 }
 
-fn guide_error_reason(path: String, error: simplifile.FileError) -> Reason {
+fn guide_error_reason(path: String, error: FileError) -> Reason {
   case source_error_reason(path, error) {
     MissingFile(path:) -> MissingGuideFile(path)
     reason -> reason
@@ -3982,7 +3980,7 @@ fn guide_error_reason(path: String, error: simplifile.FileError) -> Reason {
 /// An anchor as the browser shows it can be percent-encoded, for example
 /// `caf%C3%A9` for `café`. It is decoded before it is compared.
 fn decode_anchor(anchor: String) -> String {
-  uri.percent_decode(anchor) |> result.unwrap(anchor)
+  percent_decode(anchor) |> result.unwrap(anchor)
 }
 
 /// Tells whether a document has a heading, outside code fences, with a
@@ -3995,9 +3993,9 @@ fn shows_snippet(
 ) -> Bool {
   numbered_lines(text, 1)
   |> prose_lines([])
-  |> list.any(fn(line) {
+  |> any(fn(line) {
     parse_badge_heading(line.text)
-    |> result.try(parse_snippet_link(_, repository))
+    |> try(parse_snippet_link(_, repository))
     |> result.map(fn(link) { link.path == snippet_path })
     |> result.unwrap(False)
   })
@@ -4030,7 +4028,7 @@ fn package_command_problems(
 ) -> Result(List(Problem), Nil) {
   use commands <- result.map(package_commands(block.content))
   commands
-  |> list.flat_map(fn(command) { package_command_reasons(command, project) })
+  |> flat_map(fn(command) { package_command_reasons(command, project) })
   |> list.map(fn(found) {
     let #(line, reason) = found
     Problem(file:, line: line.number, reason:)
@@ -4040,8 +4038,8 @@ fn package_command_problems(
 fn package_commands(lines: List(Line)) -> Result(List(PackageCommand), Nil) {
   let commands =
     lines
-    |> list.filter(fn(line) { !is_blank(line.text) })
-    |> list.try_map(package_command)
+    |> filter(fn(line) { !is_blank(line.text) })
+    |> try_map(package_command)
   case commands {
     Ok([]) -> Error(Nil)
     _ -> commands
@@ -4059,8 +4057,8 @@ fn package_command(line: Line) -> Result(PackageCommand, Nil) {
 
 fn words(text: String) -> List(String) {
   text
-  |> string.split(" ")
-  |> list.filter(fn(word) { word != "" })
+  |> split(" ")
+  |> filter(fn(word) { word != "" })
 }
 
 fn package_command_reasons(
@@ -4072,14 +4070,14 @@ fn package_command_reasons(
     DepsUpdate(line:, arguments:) -> #(line, arguments, [])
   }
   let packages =
-    list.filter(arguments, fn(argument) { !list.contains(flags, argument) })
+    filter(arguments, fn(argument) { !list.contains(flags, argument) })
   let empty_add = case command, packages {
     GleamAdd(..), [] -> [GleamAddWithoutPackage]
     _, _ -> []
   }
   packages
-  |> list.filter_map(fn(package) { package_reason(package, project) })
-  |> list.append(empty_add)
+  |> filter_map(fn(package) { package_reason(package, project) })
+  |> append(empty_add)
   |> list.map(fn(reason) { #(line, reason) })
 }
 
@@ -4129,7 +4127,7 @@ fn dependency_problems(
     _ -> Error(Nil)
   })
   lines
-  |> list.filter_map(fn(line) { dependency_reason(line, release.tag, project) })
+  |> filter_map(fn(line) { dependency_reason(line, release.tag, project) })
   |> list.map(fn(found) {
     let #(line, reason) = found
     Problem(file:, line: line.number, reason:)
@@ -4137,13 +4135,13 @@ fn dependency_problems(
 }
 
 fn dependency_lines(lines: List(Line)) -> Result(List(DependencyLine), Nil) {
-  use parsed <- result.try(
+  use parsed <- try(
     lines
-    |> list.filter(fn(line) { !is_blank(line.text) })
-    |> list.try_map(dependency_line),
+    |> filter(fn(line) { !is_blank(line.text) })
+    |> try_map(dependency_line),
   )
   let has_requirement =
-    list.any(parsed, fn(line) {
+    any(parsed, fn(line) {
       case line {
         Dependency(..) -> True
         DependencyTable(..) -> False
@@ -4156,11 +4154,11 @@ fn dependency_lines(lines: List(Line)) -> Result(List(DependencyLine), Nil) {
 }
 
 fn dependency_line(line: Line) -> Result(DependencyLine, Nil) {
-  case string.trim(line.text) {
+  case trim(line.text) {
     "[dependencies]" | "[dev-dependencies]" -> Ok(DependencyTable(line))
     text -> {
-      use #(package, value) <- result.try(string.split_once(text, " = "))
-      use requirement <- result.try(quoted_text(value))
+      use #(package, value) <- try(split_once(text, " = "))
+      use requirement <- try(quoted_text(value))
       case is_package_name(package) {
         True -> Ok(Dependency(line:, package:, requirement:))
         False -> Error(Nil)
@@ -4170,8 +4168,8 @@ fn dependency_line(line: Line) -> Result(DependencyLine, Nil) {
 }
 
 fn quoted_text(value: String) -> Result(String, Nil) {
-  use after_quote <- result.try(remove_prefix(value, "\""))
-  use text <- result.try(remove_suffix(after_quote, "\""))
+  use after_quote <- try(remove_prefix(value, "\""))
+  use text <- try(remove_suffix(after_quote, "\""))
   case string.contains(text, "\"") {
     True -> Error(Nil)
     False -> Ok(text)
@@ -4211,19 +4209,19 @@ fn requirement_reason(
 ///
 /// ## Examples
 ///
-/// ### Write the requirement of a release <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_release_requirement.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Write the requirement of a release <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_release_requirement.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{release_requirement}
 ///
 /// pub fn requirement() -> String {
 ///   // Returns ">= 2.1.0-rc.1 and < 3.0.0"
-///   check.release_requirement("2.1.0-rc.1")
+///   release_requirement("2.1.0-rc.1")
 /// }
 /// ```
 pub fn release_requirement(release: String) -> String {
   let next_major = case parse_release_version(release) {
-    Ok(version) -> int.to_string(version.major + 1)
+    Ok(version) -> to_string(version.major + 1)
     Error(Nil) -> "<next major>"
   }
   ">= " <> release <> " and < " <> next_major <> ".0.0"
@@ -4271,10 +4269,12 @@ fn shields_text(text: String) -> String {
 ///
 /// ## Examples
 ///
-/// ### Read the badge of code at an older release <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_old_code_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the badge of code at an older release <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_old_code_heading.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type Reason, type SnippetLink, GitHubRepository}
+/// import dream_snippets/check.{
+///   type Reason, type SnippetLink, GitHubRepository, parse_old_code_heading,
+/// }
 ///
 /// pub fn old_code_link() -> Result(SnippetLink, Reason) {
 ///   // Returns Ok(SnippetLink(
@@ -4282,7 +4282,7 @@ fn shields_text(text: String) -> String {
 ///   //   path: "src/app.gleam",
 ///   //   anchor: "#L3-L5",
 ///   // ))
-///   check.parse_old_code_heading(
+///   parse_old_code_heading(
 ///     "### Say hello in 1.1 <a href=\"https://github.com/me/my_app/blob/1.1.0/src/app.gleam#L3-L5\"><img align=\"right\" alt=\"Code at 1.1.0\" src=\"https://img.shields.io/badge/%F0%9F%93%9C_code_at-1.1.0-lightgrey.svg?style=flat-square\"></a>",
 ///     GitHubRepository(owner: "me", name: "my_app"),
 ///   )
@@ -4300,9 +4300,9 @@ pub fn parse_old_code_heading(
   text: String,
   repository: GitHubRepository,
 ) -> Result(SnippetLink, Reason) {
-  let trimmed = string.trim(text)
+  let trimmed = trim(text)
   let hashes = count_leading(trimmed, "#", 0)
-  case is_heading_line(trimmed, hashes), string.split(trimmed, badge_start) {
+  case is_heading_line(trimmed, hashes), split(trimmed, badge_start) {
     False, _ -> Error(MalformedOldCodeBadge)
     True, [_no_badge] -> Error(MalformedOldCodeBadge)
     True, [title, badge] -> old_code_link(title, hashes, badge, repository)
@@ -4316,12 +4316,12 @@ fn old_code_link(
   badge: String,
   repository: GitHubRepository,
 ) -> Result(SnippetLink, Reason) {
-  let title_text = title |> string.drop_start(hashes) |> string.trim
-  use #(address, _after_address) <- result.try(
-    string.split_once(badge, "\"")
-    |> result.replace_error(MalformedOldCodeBadge),
+  let title_text = title |> drop_start(hashes) |> trim
+  use #(address, _after_address) <- try(
+    split_once(badge, "\"")
+    |> replace_error(MalformedOldCodeBadge),
   )
-  use link <- result.try(parse_snippet_link(address, repository))
+  use link <- try(parse_snippet_link(address, repository))
   require(
     title_text != "" && badge == address <> old_code_badge_end(link.tag),
     MalformedOldCodeBadge,
@@ -4345,7 +4345,7 @@ fn old_code_reasons(
     OldCodeForbidden, _ -> [OldCodeNotAllowed(context.project.guides)]
     OldCodeAllowed, Error(reason) -> [reason]
     OldCodeAllowed, Ok(link) ->
-      list.append(
+      append(
         tested_file_reasons(kind, link.path, context.project),
         check_old_code(link, block, rules.release, context)
           |> result_to_reasons,
@@ -4365,15 +4365,15 @@ fn check_old_code(
   context: CheckContext,
 ) -> Result(Nil, Reason) {
   let SnippetLink(tag:, path:, anchor: _) = link
-  use Nil <- result.try(require(
+  use Nil <- try(require(
     is_safe_tag(tag) && is_safe_path(path),
     UnsafeOldCodeLink(tag:, path:),
   ))
-  use Nil <- result.try(require(
+  use Nil <- try(require(
     is_release_before(tag, release.tag),
     NotAnOlderRelease(tag:, version: release.tag),
   ))
-  use Nil <- result.try(require_old_tag(tag, context))
+  use Nil <- try(require_old_tag(tag, context))
   compare_code(link, block, FilesAtTag(tag), context)
 }
 
@@ -4392,23 +4392,23 @@ fn check_old_code(
 ///
 /// ## Examples
 ///
-/// ### List the anchors of a document <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_heading_anchors.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### List the anchors of a document <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_heading_anchors.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{heading_anchors}
 ///
 /// pub fn anchors() -> List(String) {
 ///   // Returns ["my-app", "usage", "usage-1"]
-///   check.heading_anchors("# My app\n\n## Usage\n\n## Usage\n")
+///   heading_anchors("# My app\n\n## Usage\n\n## Usage\n")
 /// }
 /// ```
 pub fn heading_anchors(markdown: String) -> List(String) {
   let #(_seen, anchors) =
     numbered_lines(markdown, 1)
     |> prose_lines([])
-    |> list.filter_map(fn(line) { heading_text(line.text) })
+    |> filter_map(fn(line) { heading_text(line.text) })
     |> list.map(heading_slug)
-    |> list.map_fold([], fn(seen, slug) {
+    |> map_fold([], fn(seen, slug) {
       #(
         [slug, ..seen],
         numbered_slug(slug, list.count(seen, fn(earlier) { earlier == slug })),
@@ -4420,7 +4420,7 @@ pub fn heading_anchors(markdown: String) -> List(String) {
 fn numbered_slug(slug: String, earlier_count: Int) -> String {
   case earlier_count {
     0 -> slug
-    _ -> slug <> "-" <> int.to_string(earlier_count)
+    _ -> slug <> "-" <> to_string(earlier_count)
   }
 }
 
@@ -4428,18 +4428,18 @@ fn numbered_slug(slug: String, earlier_count: Int) -> String {
 /// run of `#`.
 fn heading_text(text: String) -> Result(String, Nil) {
   let hashes = count_leading(text, "#", 0)
-  let rest = string.drop_start(text, hashes)
-  case hashes >= 1 && hashes <= 6 && string.starts_with(rest, " ") {
-    True -> Ok(remove_closing_hashes(string.trim(rest)))
+  let rest = drop_start(text, hashes)
+  case hashes >= 1 && hashes <= 6 && starts_with(rest, " ") {
+    True -> Ok(remove_closing_hashes(trim(rest)))
     False -> Error(Nil)
   }
 }
 
 fn remove_closing_hashes(text: String) -> String {
   let hashes = count_leading(string.reverse(text), "#", 0)
-  let before = string.drop_end(text, hashes)
-  case hashes > 0 && { before == "" || string.ends_with(before, " ") } {
-    True -> string.trim_end(before)
+  let before = drop_end(text, hashes)
+  case hashes > 0 && { before == "" || ends_with(before, " ") } {
+    True -> trim_end(before)
     False -> text
   }
 }
@@ -4472,28 +4472,28 @@ fn remove_closing_hashes(text: String) -> String {
 ///
 /// ## Examples
 ///
-/// ### Make the anchor of a heading <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_heading_slug.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Make the anchor of a heading <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_heading_slug.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{heading_slug}
 ///
 /// pub fn anchor() -> String {
 ///   // Returns "the-requestbody-type"
-///   check.heading_slug("The `RequestBody` type")
+///   heading_slug("The `RequestBody` type")
 /// }
 /// ```
 pub fn heading_slug(heading: String) -> String {
   heading
-  |> string.trim
-  |> string.split("`")
-  |> list.index_map(fn(part, index) {
+  |> trim
+  |> split("`")
+  |> index_map(fn(part, index) {
     case index % 2 {
       0 -> remove_inline_marks(part)
       _ -> part
     }
   })
-  |> string.join("")
-  |> string.lowercase
+  |> join("")
+  |> lowercase
   |> keep_slug_characters
   |> string.replace(" ", "-")
 }
@@ -4505,22 +4505,22 @@ fn remove_inline_marks(text: String) -> String {
   text
   |> remove_html_tags
   |> keep_link_text
-  |> string.split(" ")
+  |> split(" ")
   |> list.map(remove_emphasis_underscores)
-  |> string.join(" ")
+  |> join(" ")
 }
 
 /// Removes each `<tag ...>` and `</tag>`. A `<` that does not start a tag,
 /// as in `a < b`, is kept.
 fn remove_html_tags(text: String) -> String {
-  string.split(text, "<")
+  split(text, "<")
   |> map_after_first(after_tag)
-  |> string.join("")
+  |> join("")
 }
 
 /// Changes each item of a list but the first one.
 fn map_after_first(items: List(String), change: fn(String) -> String) {
-  list.index_map(items, fn(item, index) {
+  index_map(items, fn(item, index) {
     case index {
       0 -> item
       _ -> change(item)
@@ -4531,7 +4531,7 @@ fn map_after_first(items: List(String), change: fn(String) -> String) {
 fn after_tag(part: String) -> String {
   let is_tag =
     starts_with_one_of(part, lowercase_letters <> uppercase_letters <> "/")
-  case is_tag, string.split_once(part, ">") {
+  case is_tag, split_once(part, ">") {
     True, Ok(#(_tag, after)) -> after
     _, _ -> "<" <> part
   }
@@ -4540,13 +4540,13 @@ fn after_tag(part: String) -> String {
 /// Changes each `[text](address)` to `[text`. The `[` is removed later with
 /// the other marks.
 fn keep_link_text(text: String) -> String {
-  string.split(text, "](")
+  split(text, "](")
   |> map_after_first(after_address)
-  |> string.join("")
+  |> join("")
 }
 
 fn after_address(part: String) -> String {
-  case string.split_once(part, ")") {
+  case split_once(part, ")") {
     Ok(#(_address, after)) -> after
     Error(Nil) -> "](" <> part
   }
@@ -4554,9 +4554,9 @@ fn after_address(part: String) -> String {
 
 fn remove_emphasis_underscores(word: String) -> String {
   let leading = count_leading(word, "_", 0)
-  let without_leading = string.drop_start(word, leading)
+  let without_leading = drop_start(word, leading)
   let trailing = count_leading(string.reverse(without_leading), "_", 0)
-  string.drop_end(without_leading, trailing)
+  drop_end(without_leading, trailing)
 }
 
 // ---------------------------------------------------------------------------
@@ -4590,14 +4590,14 @@ fn diff_heading_problems(
 ) -> List(Problem) {
   let link =
     parse_diff_badge_heading(heading.text)
-    |> result.try(fn(address) {
+    |> try(fn(address) {
       require(
         !string.contains(heading.text, old_code_badge_marker),
         OldCodeBadgeWithOtherBadge,
       )
       |> result.replace(address)
     })
-    |> result.try(parse_compare_link(_, context.project.repository))
+    |> try(parse_compare_link(_, context.project.repository))
   case link {
     Ok(link) ->
       check_compare_link(link, block, release, context)
@@ -4613,10 +4613,12 @@ fn diff_heading_problems(
 ///
 /// ## Examples
 ///
-/// ### Read a compare link <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_compare_link.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read a compare link <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_compare_link.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type CompareLink, type Reason, GitHubRepository}
+/// import dream_snippets/check.{
+///   type CompareLink, type Reason, GitHubRepository, parse_compare_link,
+/// }
 ///
 /// pub fn compare_link() -> Result(CompareLink, Reason) {
 ///   // Returns Ok(CompareLink(
@@ -4624,7 +4626,7 @@ fn diff_heading_problems(
 ///   //   new_tag: "1.2.0",
 ///   //   anchor_digest: "8b96d7e46c8e7f38e04701586133706ffc625db241b80e9c73922c10b89804f8",
 ///   // ))
-///   check.parse_compare_link(
+///   parse_compare_link(
 ///     "https://github.com/me/my_app/compare/1.1.0...1.2.0#diff-8b96d7e46c8e7f38e04701586133706ffc625db241b80e9c73922c10b89804f8",
 ///     GitHubRepository(owner: "me", name: "my_app"),
 ///   )
@@ -4639,21 +4641,21 @@ pub fn parse_compare_link(
   repository: GitHubRepository,
 ) -> Result(CompareLink, Reason) {
   let not_compare_link = NotCompareLink(address)
-  use after_prefix <- result.try(
+  use after_prefix <- try(
     remove_prefix(address, repository_url(repository) <> "/compare/")
-    |> result.replace_error(not_compare_link),
+    |> replace_error(not_compare_link),
   )
-  use #(range, anchor) <- result.try(
-    string.split_once(after_prefix, "#")
-    |> result.replace_error(not_compare_link),
+  use #(range, anchor) <- try(
+    split_once(after_prefix, "#")
+    |> replace_error(not_compare_link),
   )
-  use #(old_tag, new_tag) <- result.try(
-    string.split_once(range, "...")
-    |> result.replace_error(not_compare_link),
+  use #(old_tag, new_tag) <- try(
+    split_once(range, "...")
+    |> replace_error(not_compare_link),
   )
-  use anchor_digest <- result.try(
+  use anchor_digest <- try(
     remove_prefix(anchor, diff_anchor_prefix)
-    |> result.replace_error(not_compare_link),
+    |> replace_error(not_compare_link),
   )
   case is_safe_tag(old_tag) && is_safe_tag(new_tag) && anchor_digest != "" {
     True -> Ok(CompareLink(old_tag:, new_tag:, anchor_digest:))
@@ -4666,21 +4668,21 @@ pub fn parse_compare_link(
 ///
 /// ## Examples
 ///
-/// ### Find the safe tags <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_is_safe_tag.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find the safe tags <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_is_safe_tag.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
-/// import gleam/list
+/// import dream_snippets/check.{is_safe_tag}
+/// import gleam/list.{map}
 ///
 /// pub fn safe_tags() -> List(Bool) {
 ///   // Returns [True, False, False]
-///   list.map(["1.2.0", "-x", "1..2"], check.is_safe_tag)
+///   map(["1.2.0", "-x", "1..2"], is_safe_tag)
 /// }
 /// ```
 pub fn is_safe_tag(tag: String) -> Bool {
   tag != ""
   && is_made_of(tag, tag_characters)
-  && !string.starts_with(tag, "-")
+  && !starts_with(tag, "-")
   && !string.contains(tag, "..")
 }
 
@@ -4690,21 +4692,21 @@ pub fn is_safe_tag(tag: String) -> Bool {
 ///
 /// ## Examples
 ///
-/// ### Find the safe paths <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_is_safe_path.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find the safe paths <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_is_safe_path.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
-/// import gleam/list
+/// import dream_snippets/check.{is_safe_path}
+/// import gleam/list.{map}
 ///
 /// pub fn safe_paths() -> List(Bool) {
 ///   // Returns [True, False, False]
-///   list.map(["src/app.gleam", "../secret.txt", "-p"], check.is_safe_path)
+///   map(["src/app.gleam", "../secret.txt", "-p"], is_safe_path)
 /// }
 /// ```
 pub fn is_safe_path(path: String) -> Bool {
   is_repository_path(path)
   && is_made_of(path, path_characters)
-  && !string.starts_with(path, "-")
+  && !starts_with(path, "-")
 }
 
 const tag_characters =
@@ -4715,8 +4717,8 @@ const path_characters =
 
 fn is_made_of(text: String, characters: String) -> Bool {
   text
-  |> string.to_graphemes
-  |> list.all(fn(character) { string.contains(characters, character) })
+  |> to_graphemes
+  |> all(fn(character) { string.contains(characters, character) })
 }
 
 /// Checks a compare link against its block. The new tag is checked on its
@@ -4745,7 +4747,7 @@ fn check_compare_link(
     Ok(Nil) -> []
     Error(problem) -> [problem]
   }
-  list.append(tag_problems, content_problems)
+  append(tag_problems, content_problems)
 }
 
 fn check_diff_content(
@@ -4756,19 +4758,15 @@ fn check_diff_content(
 ) -> Result(Nil, #(Int, Reason)) {
   let at_block = fn(reason) { #(block.opening_line, reason) }
   let old_tag = link.old_tag
-  use #(path, body) <- result.try(
-    parse_diff_file_header(block.content) |> result.map_error(at_block),
+  use #(path, body) <- try(
+    parse_diff_file_header(block.content) |> map_error(at_block),
   )
-  use Nil <- result.try(
-    check_diff_anchor(link, path) |> result.map_error(at_block),
-  )
-  use Nil <- result.try(
-    require_old_tag(old_tag, context) |> result.map_error(at_block),
-  )
-  use new_side <- result.try(release.code |> result.map_error(at_block))
-  use diff_text <- result.try(
+  use Nil <- try(check_diff_anchor(link, path) |> map_error(at_block))
+  use Nil <- try(require_old_tag(old_tag, context) |> map_error(at_block))
+  use new_side <- try(release.code |> map_error(at_block))
+  use diff_text <- try(
     release_diff(old_tag, new_side, path, context)
-    |> result.map_error(fn(error) { at_block(GitUnavailable(error)) }),
+    |> map_error(fn(error) { at_block(GitUnavailable(error)) }),
   )
   case parse_hunks(diff_text) {
     [] -> Error(at_block(NoDiffForPath(path:, old_tag:, new_side:)))
@@ -4801,7 +4799,7 @@ fn parse_diff_file_header(
   case content {
     [old_file, new_file, ..body] ->
       diff_file_path(old_file.text, new_file.text)
-      |> result.try(fn(path) { require_diff_body(path, body) })
+      |> try(fn(path) { require_diff_body(path, body) })
     _ -> Error(MissingDiffFileHeader)
   }
 }
@@ -4841,14 +4839,14 @@ fn require_diff_body(
 ///
 /// ## Examples
 ///
-/// ### Make the digest of a path <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_path_digest.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Make the digest of a path <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_path_digest.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
+/// import dream_snippets/check.{path_digest}
 ///
 /// pub fn digest() -> String {
 ///   // Returns "8b96d7e46c8e7f38e04701586133706ffc625db241b80e9c73922c10b89804f8"
-///   check.path_digest("src/app.gleam")
+///   path_digest("src/app.gleam")
 /// }
 /// ```
 pub fn path_digest(path: String) -> String {
@@ -4883,10 +4881,10 @@ fn require_old_tag(tag: String, context: CheckContext) -> Result(Nil, Reason) {
 ///
 /// ## Examples
 ///
-/// ### Split a diff into hunks <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_hunks.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Split a diff into hunks <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_hunks.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check.{type DiffHunk}
+/// import dream_snippets/check.{type DiffHunk, parse_hunks}
 ///
 /// pub fn hunks() -> List(DiffHunk) {
 ///   let diff_text =
@@ -4907,12 +4905,12 @@ fn require_old_tag(tag: String, context: CheckContext) -> Result(Nil, Reason) {
 ///   //     " }",
 ///   //   ]),
 ///   // ]
-///   check.parse_hunks(diff_text)
+///   parse_hunks(diff_text)
 /// }
 /// ```
 pub fn parse_hunks(diff_text: String) -> List(DiffHunk) {
   source_lines(diff_text)
-  |> list.fold([], add_to_hunks)
+  |> fold([], add_to_hunks)
   |> list.reverse
   |> list.map(fn(hunk) { DiffHunk(..hunk, lines: list.reverse(hunk.lines)) })
 }
@@ -4931,7 +4929,7 @@ fn add_to_hunks(hunks: List(DiffHunk), text: String) -> List(DiffHunk) {
 }
 
 fn is_hunk_header(text: String) -> Bool {
-  string.starts_with(text, "@@")
+  starts_with(text, "@@")
 }
 
 /// Splits the lines of a diff block, after its file header, at each `@@`
@@ -4939,7 +4937,7 @@ fn is_hunk_header(text: String) -> Bool {
 /// when it is empty.
 fn diff_segments(body: List(Line)) -> List(DiffSegment) {
   body
-  |> list.fold([], add_to_segments)
+  |> fold([], add_to_segments)
   |> list.reverse
   |> list.map(fn(segment) {
     DiffSegment(..segment, lines: list.reverse(segment.lines))
@@ -4982,11 +4980,7 @@ fn match_segments(
   case segments {
     [] -> Ok(Nil)
     [segment, ..rest] -> {
-      use hunks_after <- result.try(match_segment(
-        segment,
-        hunks,
-        line_not_found,
-      ))
+      use hunks_after <- try(match_segment(segment, hunks, line_not_found))
       match_segments(rest, hunks_after, line_not_found)
     }
   }
@@ -5001,12 +4995,12 @@ fn match_segment(
   case segment.header {
     None ->
       find_lines(texts, hunks, 0)
-      |> result.map_error(fn(index) {
+      |> map_error(fn(index) {
         #(line_number_at(segment, index), line_not_found)
       })
     Some(header) ->
       match_headed_segment(header, texts, hunks)
-      |> result.map_error(fn(missing) {
+      |> map_error(fn(missing) {
         headed_segment_problem(segment, header, missing, line_not_found)
       })
   }
@@ -5033,15 +5027,13 @@ fn match_headed_segment(
   hunks: List(DiffHunk),
 ) -> Result(List(DiffHunk), Option(Int)) {
   let from_header =
-    list.drop_while(hunks, fn(hunk) {
-      !header_matches(header.text, hunk.header)
-    })
+    drop_while(hunks, fn(hunk) { !header_matches(header.text, hunk.header) })
   case from_header {
     [] -> Error(None)
     [hunk, ..after] ->
       find_lines(texts, [hunk], 0)
       |> result.replace(after)
-      |> result.map_error(Some)
+      |> map_error(Some)
   }
 }
 
@@ -5052,7 +5044,7 @@ fn header_matches(block_header: String, real_header: String) -> Bool {
 }
 
 fn header_ranges(header: String) -> String {
-  case string.split_once(string.drop_start(header, 2), "@@") {
+  case split_once(drop_start(header, 2), "@@") {
     Ok(#(ranges, _function_name)) -> "@@" <> ranges <> "@@"
     Error(Nil) -> header
   }
@@ -5072,7 +5064,7 @@ fn find_lines(
       let matched = longest_run(texts, hunk.lines, 0)
       case matched == list.length(texts) {
         True -> Ok(rest)
-        False -> find_lines(texts, rest, int.max(best, matched))
+        False -> find_lines(texts, rest, max(best, matched))
       }
     }
   }
@@ -5087,7 +5079,7 @@ fn longest_run(needle: List(String), haystack: List(String), best: Int) -> Int {
       longest_run(
         needle,
         rest,
-        int.max(best, common_prefix_length(needle, haystack, 0)),
+        max(best, common_prefix_length(needle, haystack, 0)),
       )
   }
 }
@@ -5134,27 +5126,24 @@ fn line_number_at(segment: DiffSegment, index: Int) -> Int {
 ///
 /// ## Examples
 ///
-/// ### Find the lines of Gleam code <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_looks_like_gleam.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find the lines of Gleam code <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_looks_like_gleam.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/check
-/// import gleam/list
+/// import dream_snippets/check.{looks_like_gleam}
+/// import gleam/list.{map}
 ///
 /// pub fn gleam_lines() -> List(Bool) {
 ///   // Returns [True, False, True]
-///   list.map(
-///     ["import gleam/io", "npm install", "pub fn main() {"],
-///     check.looks_like_gleam,
-///   )
+///   map(["import gleam/io", "npm install", "pub fn main() {"], looks_like_gleam)
 /// }
 /// ```
 pub fn looks_like_gleam(text: String) -> Bool {
-  let code = string.trim_start(text)
+  let code = trim_start(text)
   is_gleam_import(code)
   || is_gleam_function(code)
   || is_gleam_type(code)
   || is_gleam_use(code)
-  || string.starts_with(code, "let assert ")
+  || starts_with(code, "let assert ")
   || has_gleam_pipe(code)
 }
 
@@ -5163,7 +5152,7 @@ fn is_gleam_import(code: String) -> Bool {
     "import " <> rest -> {
       let #(module, after) = take_while_in(rest, module_path_characters, "")
       starts_with_lowercase(module)
-      && { string.contains(module, "/") || string.starts_with(after, ".{") }
+      && { string.contains(module, "/") || starts_with(after, ".{") }
     }
     _ -> False
   }
@@ -5173,7 +5162,7 @@ fn is_gleam_function(code: String) -> Bool {
   case code {
     "pub fn " <> rest | "fn " <> rest -> {
       let #(name, after) = take_while_in(rest, name_characters, "")
-      starts_with_lowercase(name) && string.starts_with(after, "(")
+      starts_with_lowercase(name) && starts_with(after, "(")
     }
     _ -> False
   }
@@ -5188,23 +5177,23 @@ fn is_gleam_type(code: String) -> Bool {
 }
 
 fn is_gleam_use(code: String) -> Bool {
-  string.starts_with(code, "use ") && string.contains(code, " <- ")
+  starts_with(code, "use ") && string.contains(code, " <- ")
 }
 
 fn has_gleam_pipe(code: String) -> Bool {
-  string.split(code, "|> ")
-  |> list.drop(1)
-  |> list.any(is_module_call)
+  split(code, "|> ")
+  |> drop(1)
+  |> any(is_module_call)
 }
 
 fn is_module_call(code: String) -> Bool {
   let #(module, after_module) = take_while_in(code, name_characters, "")
   let #(function, after_function) =
-    take_while_in(string.drop_start(after_module, 1), name_characters, "")
+    take_while_in(drop_start(after_module, 1), name_characters, "")
   starts_with_lowercase(module)
-  && string.starts_with(after_module, ".")
+  && starts_with(after_module, ".")
   && starts_with_lowercase(function)
-  && string.starts_with(after_function, "(")
+  && starts_with(after_function, "(")
 }
 
 const lowercase_letters = "abcdefghijklmnopqrstuvwxyz"
@@ -5220,7 +5209,7 @@ fn take_while_in(
   characters: String,
   taken: String,
 ) -> #(String, String) {
-  case string.pop_grapheme(text) {
+  case pop_grapheme(text) {
     Ok(#(first, rest)) -> take_if_in(first, rest, text, characters, taken)
     Error(Nil) -> #(taken, text)
   }
@@ -5248,7 +5237,7 @@ fn starts_with_uppercase(text: String) -> Bool {
 }
 
 fn starts_with_one_of(text: String, characters: String) -> Bool {
-  case string.pop_grapheme(text) {
+  case pop_grapheme(text) {
     Ok(#(first, _)) -> string.contains(characters, first)
     Error(Nil) -> False
   }

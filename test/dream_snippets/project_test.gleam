@@ -3,18 +3,19 @@
 //// `build/fixtures/`.
 
 import dream_snippets.{
-  InvalidConfig, ListFailed, MissingRoot, Output, ReadFailed,
+  InvalidConfig, ListFailed, MissingRoot, Output, ReadFailed, check_project,
+  describe_error, main, output,
 }
-import dream_snippets/check
+import dream_snippets/check.{path_digest}
 import dream_snippets/config.{VersionNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
-import fixtures/project
-import gleam/list
+import fixtures/project.{commit_and_tag, write_project}
+import gleam/list.{map}
 import gleam/result
-import gleam/string
-import simplifile
+import gleam/string.{replace}
+import simplifile.{Eacces, Enoent, Enotdir, set_permissions_octal, write}
 
 const project_toml =
   "name = \"app\"
@@ -78,7 +79,7 @@ fn check_project_tests() -> UnitNode {
         <> " <a href=\"https://github.com/me/app/blob/1.1.0/docs/guides/hello.md#hello-"
         <> guide_badge_end
         <> "\n\n```gleam\npub fn hello() {\n  \"hi\"\n}\n```\n\n#### Rename <a href=\"https://github.com/me/app/compare/1.0.0...1.1.0#diff-"
-        <> check.path_digest("src/app.gleam")
+        <> path_digest("src/app.gleam")
         <> diff_badge_end
         <> "\n\n```diff\n--- a/src/app.gleam\n+++ b/src/app.gleam\n-  \"old\"\n+  \"new\"\n```\n"
       let untested = "```gleam\nx\n```\n"
@@ -87,7 +88,7 @@ fn check_project_tests() -> UnitNode {
         <> snippet_badge_end
         <> "\n\n```gleam\npub fn hello() {\n  \"hi\"\n}\n```\n"
       let assert Ok(directory) =
-        project.write_project("project_scope", [
+        write_project("project_scope", [
           #("gleam.toml", project_toml),
           #("README.md", readme),
           #("test/snippets/hello.gleam", "pub fn hello() {\n  \"hi\"\n}\n"),
@@ -101,13 +102,12 @@ fn check_project_tests() -> UnitNode {
           #("CHANGELOG.md", "## [1.1.0]\n\nText.\n\n## [1.0.0]\n\n" <> untested),
           #("src/app.gleam", old_app),
         ])
-      let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+      let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
       let assert Ok(Nil) =
-        simplifile.write(to: directory <> "/src/app.gleam", contents: new_app)
+        write(to: directory <> "/src/app.gleam", contents: new_app)
 
       // Act
-      let result =
-        dream_snippets.output(dream_snippets.check_project(directory))
+      let result = output(check_project(directory))
 
       // Assert
       result
@@ -127,19 +127,18 @@ fn check_project_tests() -> UnitNode {
         "### Before <a href=\"https://github.com/me/app/blob/1.0.0/src/app.gleam#L2\"><img align=\"right\" alt=\"Code at 1.0.0\" src=\"https://img.shields.io/badge/%F0%9F%93%9C_code_at-1.0.0-lightgrey.svg?style=flat-square\"></a>"
       let block = old_code_heading <> "\n\n```gleam\n  \"old\"\n```\n"
       let assert Ok(directory) =
-        project.write_project("project_old_code", [
+        write_project("project_old_code", [
           #("gleam.toml", project_toml),
           #("README.md", "# App\n\n" <> block),
           #("docs/guides/upgrading.md", block),
           #("src/app.gleam", old_app),
         ])
-      let assert Ok(Nil) = project.commit_and_tag(directory, "1.0.0")
+      let assert Ok(Nil) = commit_and_tag(directory, "1.0.0")
       let assert Ok(Nil) =
-        simplifile.write(to: directory <> "/src/app.gleam", contents: new_app)
+        write(to: directory <> "/src/app.gleam", contents: new_app)
 
       // Act
-      let result =
-        dream_snippets.output(dream_snippets.check_project(directory))
+      let result = output(check_project(directory))
 
       // Assert
       result
@@ -157,15 +156,14 @@ fn check_project_tests() -> UnitNode {
     it("reports every problem, sorted, and stops with status 1", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("project_problems", [
+        write_project("project_problems", [
           #("gleam.toml", project_toml),
           #("docs/a.md", "```text illustration\nimport gleam/io\n```\n"),
           #("README.md", "```gleam\nx\n```\n"),
         ])
 
       // Act
-      let result =
-        dream_snippets.output(dream_snippets.check_project(directory))
+      let result = output(check_project(directory))
 
       // Assert
       result
@@ -188,18 +186,16 @@ fn check_project_tests() -> UnitNode {
         let gleam_toml =
           project_toml <> "release_notes_guide = \"docs/releasing.md\"\n"
         let notes =
-          string.replace(release_notes, "## Testing\n\n", "")
-          <> "\n```gleam\nx\n```\n"
+          replace(release_notes, "## Testing\n\n", "") <> "\n```gleam\nx\n```\n"
         let assert Ok(directory) =
-          project.write_project("project_release_notes", [
+          write_project("project_release_notes", [
             #("gleam.toml", gleam_toml),
             #("releases/release-1.0.0.md", "Notes.\n"),
             #("releases/release-1.1.0.md", notes),
           ])
 
         // Act
-        let result =
-          dream_snippets.output(dream_snippets.check_project(directory))
+        let result = output(check_project(directory))
 
         // Assert
         result
@@ -222,18 +218,16 @@ fn check_project_tests() -> UnitNode {
       // Arrange
       let gleam_toml =
         project_toml <> "release_notes = [\"notes/release-1.1.0.md\"]\n"
-      let notes = string.replace(release_notes, "## Testing\n\n", "")
+      let notes = replace(release_notes, "## Testing\n\n", "")
       let written =
-        project.write_project("project_release_notes_file", [
+        write_project("project_release_notes_file", [
           #("gleam.toml", gleam_toml),
           #("notes/release-1.1.0.md", notes),
         ])
 
       // Act
       let result =
-        result.map(written, fn(directory) {
-          dream_snippets.output(dream_snippets.check_project(directory))
-        })
+        result.map(written, fn(directory) { output(check_project(directory)) })
 
       // Assert
       result
@@ -255,16 +249,14 @@ fn check_project_tests() -> UnitNode {
       let gleam_toml =
         project_toml <> "release_notes = [\"notes/release-1.0.0.md\"]\n"
       let written =
-        project.write_project("project_old_release_notes_file", [
+        write_project("project_old_release_notes_file", [
           #("gleam.toml", gleam_toml),
           #("notes/release-1.0.0.md", "Notes.\n"),
         ])
 
       // Act
       let result =
-        result.map(written, fn(directory) {
-          dream_snippets.output(dream_snippets.check_project(directory))
-        })
+        result.map(written, fn(directory) { output(check_project(directory)) })
 
       // Assert
       result
@@ -287,16 +279,14 @@ fn check_project_tests() -> UnitNode {
         let gleam_toml =
           project_toml <> "release_notes = [\"notes/latest.md\"]\n"
         let written =
-          project.write_project("project_misnamed_release_notes_file", [
+          write_project("project_misnamed_release_notes_file", [
             #("gleam.toml", gleam_toml),
             #("notes/latest.md", "Notes.\n\n```gleam\nx\n```\n"),
           ])
 
         // Act
         let result =
-          result.map(written, fn(directory) {
-            dream_snippets.output(dream_snippets.check_project(directory))
-          })
+          result.map(written, fn(directory) { output(check_project(directory)) })
 
         // Assert
         result
@@ -323,15 +313,14 @@ fn check_project_tests() -> UnitNode {
         let readme =
           "### Hello <img alt=\"Tested snippet\">\n\n```gleam\npub fn hello() {\n  \"hi\"\n}\n```\n"
         let assert Ok(directory) =
-          project.write_project("project_defaults", [
+          write_project("project_defaults", [
             #("gleam.toml", gleam_toml),
             #("README.md", readme),
             #("CHANGELOG.md", "## [0.1.0]\n\n```gleam\nx\n```\n"),
           ])
 
         // Act
-        let result =
-          dream_snippets.output(dream_snippets.check_project(directory))
+        let result = output(check_project(directory))
 
         // Assert
         result
@@ -358,26 +347,26 @@ fn check_project_error_tests() -> UnitNode {
     it("fails a project with no gleam.toml", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("project_no_toml", [#("README.md", "Text.\n")])
+        write_project("project_no_toml", [#("README.md", "Text.\n")])
 
       // Act
-      let result = dream_snippets.check_project(directory)
+      let result = check_project(directory)
 
       // Assert
       result
       |> should
-      |> be_equal(Error(ReadFailed("gleam.toml", simplifile.Enoent)))
+      |> be_equal(Error(ReadFailed("gleam.toml", Enoent)))
       |> or_fail_with("A missing gleam.toml should fail")
     }),
     it("fails a gleam.toml with no version", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("project_no_version", [
+        write_project("project_no_version", [
           #("gleam.toml", "name = \"app\"\n"),
         ])
 
       // Act
-      let result = dream_snippets.check_project(directory)
+      let result = check_project(directory)
 
       // Assert
       result
@@ -388,7 +377,7 @@ fn check_project_error_tests() -> UnitNode {
     it("fails a configured root that does not exist", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("project_missing_root", [
+        write_project("project_missing_root", [
           #(
             "gleam.toml",
             project_toml <> "markdown = [\"README.md\", \"GUIDE.md\"]\n",
@@ -397,7 +386,7 @@ fn check_project_error_tests() -> UnitNode {
         ])
 
       // Act
-      let result = dream_snippets.check_project(directory)
+      let result = check_project(directory)
 
       // Assert
       result
@@ -408,37 +397,37 @@ fn check_project_error_tests() -> UnitNode {
     it("fails a root that cannot be looked at", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("project_unlistable_root", [
+        write_project("project_unlistable_root", [
           #("gleam.toml", project_toml <> "markdown = [\"README.md/inner\"]\n"),
           #("README.md", "Text.\n"),
         ])
 
       // Act
-      let result = dream_snippets.check_project(directory)
+      let result = check_project(directory)
 
       // Assert
       result
       |> should
-      |> be_equal(Error(ListFailed("README.md/inner", simplifile.Enotdir)))
+      |> be_equal(Error(ListFailed("README.md/inner", Enotdir)))
       |> or_fail_with("A path inside a file should fail")
     }),
     it("fails a document that cannot be read", fn() {
       // Arrange
       let assert Ok(directory) =
-        project.write_project("project_unreadable", [
+        write_project("project_unreadable", [
           #("gleam.toml", project_toml),
           #("README.md", "Text.\n"),
         ])
       let assert Ok(Nil) =
-        simplifile.set_permissions_octal(directory <> "/README.md", 0o000)
+        set_permissions_octal(directory <> "/README.md", 0o000)
 
       // Act
-      let result = dream_snippets.check_project(directory)
+      let result = check_project(directory)
 
       // Assert
       result
       |> should
-      |> be_equal(Error(ReadFailed("README.md", simplifile.Eacces)))
+      |> be_equal(Error(ReadFailed("README.md", Eacces)))
       |> or_fail_with("An unreadable document should fail")
     }),
   ])
@@ -448,10 +437,10 @@ fn output_tests() -> UnitNode {
   group("output and describe_error", [
     it("prints an error on standard error and stops with status 1", fn() {
       // Arrange
-      let result = Error(ReadFailed("gleam.toml", simplifile.Enoent))
+      let result = Error(ReadFailed("gleam.toml", Enoent))
 
       // Act
-      let printed = dream_snippets.output(result)
+      let printed = output(result)
 
       // Assert
       printed
@@ -469,13 +458,13 @@ fn output_tests() -> UnitNode {
       // Arrange
       let errors = [
         InvalidConfig(VersionNotFound),
-        ListFailed("docs", simplifile.Eacces),
-        ReadFailed("README.md", simplifile.Eacces),
+        ListFailed("docs", Eacces),
+        ReadFailed("README.md", Eacces),
         MissingRoot("GUIDE.md"),
       ]
 
       // Act
-      let descriptions = list.map(errors, dream_snippets.describe_error)
+      let descriptions = map(errors, describe_error)
 
       // Assert
       descriptions
@@ -495,7 +484,7 @@ fn main_tests() -> UnitNode {
   group("main", [
     it("checks this package and returns when there is no problem", fn() {
       // Act
-      let result = dream_snippets.main()
+      let result = main()
 
       // Assert
       result

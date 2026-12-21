@@ -2,7 +2,9 @@
 ////
 //// Describes why a code block fails the check.
 
-import dream_snippets/check.{GitHubRepository, Project, WrongTag}
+import dream_snippets/check.{
+  GitHubRepository, Project, WrongTag, describe_reason,
+}
 
 pub fn wrong_tag_reason() -> String {
   let project =
@@ -18,5 +20,5 @@ pub fn wrong_tag_reason() -> String {
     )
   // Returns "the badge link uses the tag 1.1.0, but this file must link at the
   // tag 1.2.0 (the docs of my_app use the version in gleam.toml)"
-  check.describe_reason(WrongTag(found: "1.1.0", expected: "1.2.0"), project)
+  describe_reason(WrongTag(found: "1.1.0", expected: "1.2.0"), project)
 }

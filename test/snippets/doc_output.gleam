@@ -2,7 +2,7 @@
 ////
 //// Turns the result of a check into what the command prints.
 
-import dream_snippets.{type Output, MissingRoot}
+import dream_snippets.{type Output, MissingRoot, output}
 
 pub fn output_of_missing_root() -> Output {
   // Returns Output(
@@ -12,5 +12,5 @@ pub fn output_of_missing_root() -> Output {
   //   ],
   //   exit_status: 1,
   // )
-  dream_snippets.output(Error(MissingRoot("docs")))
+  output(Error(MissingRoot("docs")))
 }

@@ -43,7 +43,7 @@ All settings go in an optional `[tools.dream_snippets]` table in `gleam.toml`. E
 
 The same defaults, as you'd write them. The tests read this file and make sure that it gives the same settings as no table:
 
-### The defaults <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/fixtures/settings/defaults.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The defaults <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/fixtures/settings/defaults.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```toml
 [tools.dream_snippets]
@@ -60,7 +60,7 @@ release_notes_guide = "https://hexdocs.pm/dream_snippets/guides/release-notes-te
 
 A project whose docs are tested from `1.1.0` on, and whose contributing guide shows the badges, sets two of them:
 
-### Two settings <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/fixtures/settings/two_settings.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Two settings <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/fixtures/settings/two_settings.toml"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```toml
 [tools.dream_snippets]

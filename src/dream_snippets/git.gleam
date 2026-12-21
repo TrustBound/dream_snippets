@@ -9,11 +9,11 @@
 //// the checks in `dream_snippets/check` get them through a `CheckContext`,
 //// so tests can give fake ones.
 
-import gleam/int
-import gleam/list
+import gleam/int.{to_string}
+import gleam/list.{flatten}
 import gleam/option.{type Option, None, Some}
-import gleam/result
-import gleam/string
+import gleam/result.{map, try}
+import gleam/string.{contains, split_once}
 
 /// The git program to run, and the directory to run it in.
 ///
@@ -49,14 +49,14 @@ pub type GitError {
 ///
 /// ## Examples
 ///
-/// ### Find a release tag <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_tag_exists.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find a release tag <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_tag_exists.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/git.{type GitError, Git}
+/// import dream_snippets/git.{type GitError, Git, tag_exists}
 ///
 /// pub fn has_first_release(directory: String) -> Result(Bool, GitError) {
 ///   // Returns Ok(True) in a repository with the tag 1.0.0
-///   git.tag_exists(Git(program: "git", directory:), "1.0.0")
+///   tag_exists(Git(program: "git", directory:), "1.0.0")
 /// }
 /// ```
 ///
@@ -100,16 +100,16 @@ pub fn tag_exists(git: Git, tag: String) -> Result(Bool, GitError) {
 ///
 /// ## Examples
 ///
-/// ### Read the diff of a file from a tag <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_diff_from_tag.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the diff of a file from a tag <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_diff_from_tag.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/git.{type GitError, Git}
+/// import dream_snippets/git.{type GitError, Git, diff_from_tag}
 ///
 /// pub fn changes_since_first_release(
 ///   directory: String,
 /// ) -> Result(String, GitError) {
 ///   // Returns Ok("") when src/app.gleam did not change after the tag 1.0.0
-///   git.diff_from_tag(Git(program: "git", directory:), "1.0.0", "src/app.gleam")
+///   diff_from_tag(Git(program: "git", directory:), "1.0.0", "src/app.gleam")
 /// }
 /// ```
 ///
@@ -145,17 +145,17 @@ pub fn diff_from_tag(
 ///
 /// ## Examples
 ///
-/// ### Read the diff of a file between two tags <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_diff_between_tags.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the diff of a file between two tags <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_diff_between_tags.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/git.{type GitError, Git}
+/// import dream_snippets/git.{type GitError, Git, diff_between_tags}
 ///
 /// pub fn changes_in_second_release(
 ///   directory: String,
 /// ) -> Result(String, GitError) {
 ///   let repository = Git(program: "git", directory:)
 ///   // Returns Ok("") when src/app.gleam is the same at the tags 1.0.0 and 1.1.0
-///   git.diff_between_tags(repository, "1.0.0", "1.1.0", "src/app.gleam")
+///   diff_between_tags(repository, "1.0.0", "1.1.0", "src/app.gleam")
 /// }
 /// ```
 ///
@@ -172,29 +172,6 @@ pub fn diff_between_tags(
     git,
     diff_arguments(["refs/tags/" <> old_tag, "refs/tags/" <> new_tag], path),
   )
-}
-
-/// The arguments of `git diff` with the fixed output format, for the
-/// revisions and one path.
-fn diff_arguments(revisions: List(String), path: String) -> List(String) {
-  list.flatten([
-    [
-      "-c",
-      "core.quotepath=off",
-      "diff",
-      "--no-color",
-      "--no-ext-diff",
-      "--no-textconv",
-      "--no-renames",
-      "--src-prefix=a/",
-      "--dst-prefix=b/",
-      "--unified=3",
-      "--diff-algorithm=myers",
-      "--indent-heuristic",
-    ],
-    revisions,
-    ["--", path],
-  ])
 }
 
 /// Returns the text of a file as it was at a tag.
@@ -219,10 +196,10 @@ fn diff_arguments(revisions: List(String), path: String) -> List(String) {
 ///
 /// ## Examples
 ///
-/// ### Read a file at a tag <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_file_at_tag.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read a file at a tag <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_file_at_tag.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// import dream_snippets/git.{type GitError, Git}
+/// import dream_snippets/git.{type GitError, Git, file_at_tag}
 /// import gleam/option.{type Option}
 ///
 /// pub fn app_at_first_release(
@@ -230,7 +207,7 @@ fn diff_arguments(revisions: List(String), path: String) -> List(String) {
 /// ) -> Result(Option(String), GitError) {
 ///   // Returns Ok(Some(text)) when src/app.gleam is a file at the tag 1.0.0,
 ///   // and Ok(None) when it is not
-///   git.file_at_tag(Git(program: "git", directory:), "1.0.0", "src/app.gleam")
+///   file_at_tag(Git(program: "git", directory:), "1.0.0", "src/app.gleam")
 /// }
 /// ```
 ///
@@ -244,10 +221,79 @@ pub fn file_at_tag(
   path: String,
 ) -> Result(Option(String), GitError) {
   let reference = "refs/tags/" <> tag
-  use entry <- result.try(
-    run(git, ["ls-tree", "--full-tree", reference, "--", path]),
-  )
+  use entry <- try(run(git, ["ls-tree", "--full-tree", reference, "--", path]))
   show_if_file(git, reference, path, entry)
+}
+
+/// Runs git with the arguments in the directory of `git`, with no shell
+/// between, and returns its standard output. Standard error is not
+/// captured: git prints it to the terminal.
+///
+/// ## Examples
+///
+/// ### Run git <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_run_git.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+///
+/// ```gleam
+/// import dream_snippets/git.{type GitError, Git, run}
+///
+/// pub fn list_tags(directory: String) -> Result(String, GitError) {
+///   // Returns Ok("1.0.0\n") in a repository with the one tag 1.0.0
+///   run(Git(program: "git", directory:), ["tag", "--list"])
+/// }
+/// ```
+///
+/// ## Errors
+///
+/// `GitNotFound` when the program is not on the `PATH`, and
+/// `GitFailed(status, output)` when it exits with a status that is not 0.
+pub fn run(git: Git, arguments: List(String)) -> Result(String, GitError) {
+  run_program(git.program, git.directory, arguments)
+}
+
+/// Describes why git could not answer, in a few words, for example
+/// `git stopped with exit status 128`.
+///
+/// ## Examples
+///
+/// ### Describe why git failed <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_describe_git_error.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+///
+/// ```gleam
+/// import dream_snippets/git.{GitFailed, describe_error}
+///
+/// pub fn git_failure_message() -> String {
+///   // Returns "git stopped with exit status 128"
+///   describe_error(GitFailed(status: 128, output: ""))
+/// }
+/// ```
+pub fn describe_error(error: GitError) -> String {
+  case error {
+    GitNotFound -> "git is not on the PATH"
+    GitFailed(status:, output: _) ->
+      "git stopped with exit status " <> to_string(status)
+  }
+}
+
+/// The arguments of `git diff` with the fixed output format, for the
+/// revisions and one path.
+fn diff_arguments(revisions: List(String), path: String) -> List(String) {
+  flatten([
+    [
+      "-c",
+      "core.quotepath=off",
+      "diff",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-renames",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "--unified=3",
+      "--diff-algorithm=myers",
+      "--indent-heuristic",
+    ],
+    revisions,
+    ["--", path],
+  ])
 }
 
 /// Shows the file when the `ls-tree` entry names a file (a blob) at
@@ -261,43 +307,18 @@ fn show_if_file(
   case is_file_entry(entry, path) {
     True ->
       run(git, ["show", "--no-textconv", reference <> ":" <> path])
-      |> result.map(Some)
+      |> map(Some)
     False -> Ok(None)
   }
 }
 
 /// An `ls-tree` entry is `<mode> <type> <object>\t<path>` and a newline.
 fn is_file_entry(entry: String, path: String) -> Bool {
-  case string.split_once(entry, "\t") {
+  case split_once(entry, "\t") {
     Ok(#(description, entry_path)) ->
-      string.contains(description, " blob ") && entry_path == path <> "\n"
+      contains(description, " blob ") && entry_path == path <> "\n"
     Error(Nil) -> False
   }
-}
-
-/// Runs git with the arguments in the directory of `git`, with no shell
-/// between, and returns its standard output. Standard error is not
-/// captured: git prints it to the terminal.
-///
-/// ## Examples
-///
-/// ### Run git <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_run_git.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
-///
-/// ```gleam
-/// import dream_snippets/git.{type GitError, Git}
-///
-/// pub fn list_tags(directory: String) -> Result(String, GitError) {
-///   // Returns Ok("1.0.0\n") in a repository with the one tag 1.0.0
-///   git.run(Git(program: "git", directory:), ["tag", "--list"])
-/// }
-/// ```
-///
-/// ## Errors
-///
-/// `GitNotFound` when the program is not on the `PATH`, and
-/// `GitFailed(status, output)` when it exits with a status that is not 0.
-pub fn run(git: Git, arguments: List(String)) -> Result(String, GitError) {
-  run_program(git.program, git.directory, arguments)
 }
 
 @external(erlang, "dream_snippets_ffi", "run_program")
@@ -306,26 +327,3 @@ fn run_program(
   directory: String,
   arguments: List(String),
 ) -> Result(String, GitError)
-
-/// Describes why git could not answer, in a few words, for example
-/// `git stopped with exit status 128`.
-///
-/// ## Examples
-///
-/// ### Describe why git failed <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_describe_git_error.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
-///
-/// ```gleam
-/// import dream_snippets/git.{GitFailed}
-///
-/// pub fn git_failure_message() -> String {
-///   // Returns "git stopped with exit status 128"
-///   git.describe_error(GitFailed(status: 128, output: ""))
-/// }
-/// ```
-pub fn describe_error(error: GitError) -> String {
-  case error {
-    GitNotFound -> "git is not on the PATH"
-    GitFailed(status:, output: _) ->
-      "git stopped with exit status " <> int.to_string(status)
-  }
-}

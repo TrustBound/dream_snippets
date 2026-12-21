@@ -76,7 +76,7 @@ Both sections show the reader how to get the release. `## Upgrading` shows the n
 
 ```toml
 [dependencies]
-dream_snippets = ">= 1.0.0 and < 2.0.0"
+dream_snippets = ">= 2.0.0 and < 3.0.0"
 ```
 
 ```sh
@@ -153,7 +153,7 @@ Add a style to each call of `greeting`: `Casual` for "Hi, Lucy!", or `Formal` fo
 
 Run `gleam run -m dream_snippets`. For the complete file, it prints:
 
-### The summary of the complete file <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_complete.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The summary of the complete file <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_complete.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 0 blocks and 0 diff blocks checked in 2 files, 0 problems; 0 file blocks, 0 command blocks and 0 output blocks checked; 0 illustration blocks
@@ -167,7 +167,7 @@ Each example below is the complete file above with one mistake, and the output o
 
 **The title names another version.** The title says `0.1.0` in `release-0.2.0.md`. *Fix:* use the version of the file name.
 
-### The title message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_title.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The title message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_title.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:1: the first line is "# my_app 0.1.0 Release Notes", but the template wants the title "# <Name> 0.2.0 Release Notes"; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -176,7 +176,7 @@ releases/release-0.2.0.md:1: the first line is "# my_app 0.1.0 Release Notes", b
 
 **No release date.** *Fix:* add a `**Release Date:**` line before the first section.
 
-### The release date message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_date.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The release date message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_date.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:1: there is no line that starts with "**Release Date:**" between the title and the first section, but the template wants one there; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -185,7 +185,7 @@ releases/release-0.2.0.md:1: there is no line that starts with "**Release Date:*
 
 **A section that isn't in the template.** *Fix:* make it a `###` heading inside a template section, or drop it.
 
-### The unknown section message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_unknown.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The unknown section message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_unknown.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:17: "## Files changed" is not a section of the release notes template; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -194,7 +194,7 @@ releases/release-0.2.0.md:17: "## Files changed" is not a section of the release
 
 **A section out of order.** Here `Testing` comes after `Upgrading`. *Fix:* move it to its place in the list.
 
-### The section order message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_order.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The section order message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_order.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:26: "## Testing" comes after "## Upgrading", but the template has it before "## Upgrading"; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -203,7 +203,7 @@ releases/release-0.2.0.md:26: "## Testing" comes after "## Upgrading", but the t
 
 **A section two times.** *Fix:* merge the two into one.
 
-### The repeated section message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_repeated.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The repeated section message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_repeated.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:17: "## What's New" is in the file again (first at line 11), but the template has each section one time at most; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -212,7 +212,7 @@ releases/release-0.2.0.md:17: "## What's New" is in the file again (first at lin
 
 **Both `Upgrading` and `Installing`.** *Fix:* keep `Upgrading` for a later release, or `Installing` for the first one.
 
-### The message of both choices <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_both.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of both choices <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_both.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:27: "## Upgrading" and "## Installing" are both in the file, but the template allows only one of them; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -221,7 +221,7 @@ releases/release-0.2.0.md:27: "## Upgrading" and "## Installing" are both in the
 
 **A required section is missing.** Here `Testing` is gone. *Fix:* add it, even with one line.
 
-### The missing section message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_missing.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The missing section message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_missing.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:1: the section "## Testing" is missing, but the template requires it; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -230,7 +230,7 @@ releases/release-0.2.0.md:1: the section "## Testing" is missing, but the templa
 
 **Neither `Upgrading` nor `Installing`.** *Fix:* add the one that fits, as in [Upgrading or Installing](#upgrading-or-installing).
 
-### The message of no choice <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_neither.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The message of no choice <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_neither.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:1: neither "## Upgrading" nor "## Installing" is in the file, but the template requires one of them; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -239,7 +239,7 @@ releases/release-0.2.0.md:1: neither "## Upgrading" nor "## Installing" is in th
 
 **`Upgrading` without `### Migration Guide`.** *Fix:* add the heading inside `Upgrading`, before the next `##` section.
 
-### The migration guide message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_release_notes_template_migration.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The migration guide message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_release_notes_template_migration.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.2.0.md:21: "## Upgrading" has no "### Migration Guide", but the template requires it in that section; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -252,19 +252,17 @@ A missing part is reported at line 1. A section in the wrong place is reported a
 
 The command checks your release notes with the rest of the docs. If you also want a test that names the file, `check.check_release_notes_template` checks the template of one file and needs nothing but its path and text:
 
-### Check one release notes file in a test <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_release_notes_template_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Check one release notes file in a test <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_release_notes_template_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets/check.{type Problem}
-import gleam/result
-import simplifile
+import dream_snippets/check.{type Problem, check_release_notes_template}
+import gleam/result.{map}
+import simplifile.{type FileError, read}
 
 /// The template problems of one release notes file.
-pub fn template_problems(
-  path: String,
-) -> Result(List(Problem), simplifile.FileError) {
-  use text <- result.map(simplifile.read(path))
-  check.check_release_notes_template(path, text)
+pub fn template_problems(path: String) -> Result(List(Problem), FileError) {
+  use text <- map(read(path))
+  check_release_notes_template(path, text)
 }
 
 pub fn release_notes_test() {

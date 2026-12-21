@@ -2,9 +2,9 @@
 ////
 //// Writes the requirement of a release.
 
-import dream_snippets/check
+import dream_snippets/check.{release_requirement}
 
 pub fn requirement() -> String {
   // Returns ">= 2.1.0-rc.1 and < 3.0.0"
-  check.release_requirement("2.1.0-rc.1")
+  release_requirement("2.1.0-rc.1")
 }

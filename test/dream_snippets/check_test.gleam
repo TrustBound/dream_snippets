@@ -14,24 +14,30 @@ import dream_snippets/check.{
   MissingDiffFileHeader, MissingFile, MissingOldTag, NoDiffForPath,
   NotCompareLink, NumericIdentifier, OldTestedSourceLine, Problem, Project,
   ReleaseNotesTitleMismatch, Report, ReversedLineRange, SnippetLink,
-  UnclosedFence, UnreadableFile, Version, WholeFile, WorkingTree,
-  WrongDiffAnchor, WrongNewTag, WrongTag,
+  UnclosedFence, UnlabelledFence, UnreadableFile, Version, WholeFile,
+  WorkingTree, WrongDiffAnchor, WrongNewTag, WrongTag, changelog_section_name,
+  check_changelog, check_gleam_source, check_markdown, compare_versions,
+  describe_problem, describe_reason, empty_report, is_checked_changelog_section,
+  is_checked_release_notes, is_safe_path, is_safe_tag, looks_like_gleam,
+  parse_compare_link, parse_hunks, parse_line_selection, parse_release_version,
+  parse_snippet_link, path_digest, release_notes_version, repository_url,
+  sort_problems, summary,
 }
 import dream_snippets/git.{GitFailed, GitNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{type UnitNode, describe, group, it}
 import fixtures/check_context.{
-  check, context, diff_document, diff_file_header, diff_heading, diff_path,
-  diff_report, document, heading, main_function, odd_diff, odd_diff_path,
-  plain_snippet_path, project, snippet_path, snippet_source, tight_snippet_path,
-  unreadable_path,
+  badge_end, check, context, diff_document, diff_file_header, diff_heading,
+  diff_path, diff_report, document, heading, main_function, odd_diff,
+  odd_diff_path, plain_snippet_path, project, snippet_path, snippet_source,
+  tight_snippet_path, unreadable_path,
 }
-import gleam/list
+import gleam/list.{append, flatten, map, sort}
 import gleam/order
-import gleam/result
-import gleam/string
-import simplifile
+import gleam/result.{unwrap}
+import gleam/string.{drop_end, replace, split}
+import simplifile.{Eacces}
 
 pub fn tests() -> TestSuite {
   describe("dream_snippets/check", [
@@ -58,9 +64,9 @@ pub fn tests() -> TestSuite {
 /// The order of two version texts, or `Error(Nil)` when one is not a
 /// version.
 fn precedence(first: String, second: String) -> Result(order.Order, Nil) {
-  case check.parse_release_version(first), check.parse_release_version(second) {
+  case parse_release_version(first), parse_release_version(second) {
     Ok(first_version), Ok(second_version) ->
-      Ok(check.compare_versions(first_version, second_version))
+      Ok(compare_versions(first_version, second_version))
     _, _ -> Error(Nil)
   }
 }
@@ -156,8 +162,8 @@ fn precedence_tests() -> UnitNode {
 
       // Act
       let sorted =
-        list.sort(texts, fn(first, second) {
-          precedence(first, second) |> result.unwrap(order.Eq)
+        sort(texts, fn(first, second) {
+          precedence(first, second) |> unwrap(order.Eq)
         })
 
       // Assert
@@ -176,7 +182,7 @@ fn precedence_tests() -> UnitNode {
       ]
 
       // Act
-      let versions = list.map(texts, check.parse_release_version)
+      let versions = map(texts, parse_release_version)
 
       // Assert
       versions
@@ -194,7 +200,7 @@ fn one_line_tests() -> UnitNode {
       let problem = Problem("docs/a\nb.md", 3, UnclosedFence)
 
       // Act
-      let line = check.describe_problem(problem, project())
+      let line = describe_problem(problem, project())
 
       // Assert
       line
@@ -208,7 +214,7 @@ fn one_line_tests() -> UnitNode {
         ReleaseNotesTitleMismatch(found: "# dream\t3.0.0\r", version: "3.0.0")
 
       // Act
-      let text = check.describe_reason(reason, project())
+      let text = describe_reason(reason, project())
 
       // Assert
       text
@@ -237,7 +243,7 @@ fn summary_tests() -> UnitNode {
         )
 
       // Act
-      let line = check.summary(report, 1)
+      let line = summary(report, 1)
 
       // Assert
       line
@@ -249,7 +255,7 @@ fn summary_tests() -> UnitNode {
     }),
     it("uses the plural for 0", fn() {
       // Act
-      let line = check.summary(check.empty_report(), 0)
+      let line = summary(empty_report(), 0)
 
       // Assert
       line
@@ -266,7 +272,7 @@ fn version_tests() -> UnitNode {
   group("versions", [
     it("reads the identifiers of a pre-release version", fn() {
       // Act
-      let version = check.parse_release_version("3.0.0-rc.1")
+      let version = parse_release_version("3.0.0-rc.1")
 
       // Assert
       version
@@ -280,7 +286,7 @@ fn version_tests() -> UnitNode {
     }),
     it("rejects a version number with a leading zero", fn() {
       // Act
-      let version = check.parse_release_version("3.0.01")
+      let version = parse_release_version("3.0.01")
 
       // Assert
       version
@@ -290,8 +296,7 @@ fn version_tests() -> UnitNode {
     }),
     it("compares versions by major, minor and patch", fn() {
       // Act
-      let order =
-        check.compare_versions(Version(3, 1, 0, []), Version(3, 0, 9, []))
+      let order = compare_versions(Version(3, 1, 0, []), Version(3, 0, 9, []))
 
       // Assert
       order
@@ -301,7 +306,7 @@ fn version_tests() -> UnitNode {
     }),
     it("reads the name of a changelog section", fn() {
       // Act
-      let name = check.changelog_section_name("## [3.0.0] - 2026-11-20")
+      let name = changelog_section_name("## [3.0.0] - 2026-11-20")
 
       // Assert
       name
@@ -317,10 +322,7 @@ fn version_tests() -> UnitNode {
 
         // Act
         let checked =
-          list.map(names, check.is_checked_changelog_section(
-            _,
-            Version(3, 0, 0, []),
-          ))
+          map(names, is_checked_changelog_section(_, Version(3, 0, 0, [])))
 
         // Assert
         checked
@@ -353,7 +355,7 @@ fn fence_tests() -> UnitNode {
     it("passes a tested block in a ~~~ fence", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path <> "#L7-L9"), "~~~gleam"],
           main_function(),
           ["~~~"],
@@ -367,7 +369,7 @@ fn fence_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -378,7 +380,7 @@ fn fence_tests() -> UnitNode {
     it("reads the first word of the info string as the language", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path <> "#L7-L9"), "```Gleam title=main"],
           main_function(),
           ["```"],
@@ -392,7 +394,7 @@ fn fence_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -414,7 +416,7 @@ fn fence_tests() -> UnitNode {
         |> should
         |> be_equal(
           Report(
-            ..check.empty_report(),
+            ..empty_report(),
             blocks_checked: 0,
             diff_blocks_checked: 0,
             problems: [],
@@ -442,7 +444,7 @@ fn fence_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -486,7 +488,7 @@ fn fence_tests() -> UnitNode {
       ]
 
       // Act
-      let looks = list.map(lines, check.looks_like_gleam)
+      let looks = map(lines, looks_like_gleam)
 
       // Assert
       looks
@@ -501,14 +503,14 @@ fn fence_tests() -> UnitNode {
       let source = document(["///// ```gleam", "///// x", "///// ```"])
 
       // Act
-      let report = check.check_gleam_source("src/a.gleam", source, context())
+      let report = check_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 0,
           diff_blocks_checked: 0,
           problems: [],
@@ -550,12 +552,12 @@ fn heading_tests() -> UnitNode {
     it("fails a heading with a badge and no title", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [
             "### <a href=\"https://github.com/TrustBound/dream/blob/3.0.0/"
               <> snippet_path
               <> "#L7-L9"
-              <> check_context.badge_end,
+              <> badge_end,
             "```gleam",
           ],
           main_function(),
@@ -589,7 +591,7 @@ fn heading_tests() -> UnitNode {
     it("fails a diff heading that names the badge but has no badge link", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           ["### Change <img alt=\"Tested diff\">", "```diff"],
           diff_file_header(diff_path),
           ["-  case request.stream {", "```"],
@@ -607,7 +609,7 @@ fn heading_tests() -> UnitNode {
     it("fails a diff block under a line that is not a heading", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           ["Prose.", "```diff"],
           diff_file_header(diff_path),
           ["-  case request.stream {", "```"],
@@ -634,7 +636,7 @@ fn link_tests() -> UnitNode {
         "https://github.com/TrustBound/dream/blob/3.0.0/test/snippets/example.gleam#L7-L9"
 
       // Act
-      let link = check.parse_snippet_link(address, repository)
+      let link = parse_snippet_link(address, repository)
 
       // Assert
       link
@@ -653,7 +655,7 @@ fn link_tests() -> UnitNode {
       let address = "https://github.com/TrustBound/dream/blob/3.0.0"
 
       // Act
-      let link = check.parse_snippet_link(address, repository)
+      let link = parse_snippet_link(address, repository)
 
       // Assert
       link
@@ -667,7 +669,7 @@ fn link_tests() -> UnitNode {
         "https://github.com/TrustBound/dream/blob/3.0.0/../secret.gleam"
 
       // Act
-      let link = check.parse_snippet_link(address, repository)
+      let link = parse_snippet_link(address, repository)
 
       // Assert
       link
@@ -677,7 +679,7 @@ fn link_tests() -> UnitNode {
     }),
     it("reads no anchor as the whole file", fn() {
       // Act
-      let selection = check.parse_line_selection("")
+      let selection = parse_line_selection("")
 
       // Assert
       selection
@@ -690,7 +692,7 @@ fn link_tests() -> UnitNode {
       let anchors = ["#readme", "#L0"]
 
       // Act
-      let selections = list.map(anchors, check.parse_line_selection)
+      let selections = map(anchors, parse_line_selection)
 
       // Assert
       selections
@@ -713,13 +715,13 @@ fn link_tests() -> UnitNode {
       ]
 
       // Act
-      let links = list.map(addresses, check.parse_compare_link(_, repository))
+      let links = map(addresses, parse_compare_link(_, repository))
 
       // Assert
       links
       |> should
       |> be_equal(
-        list.map(addresses, fn(address) { Error(NotCompareLink(address)) }),
+        map(addresses, fn(address) { Error(NotCompareLink(address)) }),
       )
       |> or_fail_with("Each address should fail as not a compare link")
     }),
@@ -728,7 +730,7 @@ fn link_tests() -> UnitNode {
       let tags = ["3.0.0", "v3.0.0-rc_1", "", "-x", "a..b", "a/b"]
 
       // Act
-      let safe = list.map(tags, check.is_safe_tag)
+      let safe = map(tags, is_safe_tag)
 
       // Assert
       safe
@@ -741,7 +743,7 @@ fn link_tests() -> UnitNode {
       let paths = ["src/a.gleam", "-a.gleam", "a b.gleam", "../a.gleam"]
 
       // Act
-      let safe = list.map(paths, check.is_safe_path)
+      let safe = map(paths, is_safe_path)
 
       // Assert
       safe
@@ -757,7 +759,7 @@ fn snippet_file_tests() -> UnitNode {
     it("fails a link to a file that cannot be read", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(unreadable_path), "```gleam"],
           main_function(),
           ["```"],
@@ -773,7 +775,7 @@ fn snippet_file_tests() -> UnitNode {
         Problem(
           "doc.md",
           2,
-          UnreadableFile(path: unreadable_path, reason: simplifile.Eacces),
+          UnreadableFile(path: unreadable_path, reason: Eacces),
         ),
       ])
       |> or_fail_with("An unreadable file should fail")
@@ -781,7 +783,7 @@ fn snippet_file_tests() -> UnitNode {
     it("passes a line range of a file with no final newline", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(plain_snippet_path <> "#L3-L5"), "```gleam"],
           main_function(),
           ["```"],
@@ -795,7 +797,7 @@ fn snippet_file_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -806,7 +808,7 @@ fn snippet_file_tests() -> UnitNode {
     it("fails a whole-file block of a file with no final newline", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(plain_snippet_path), "```gleam", "import gleam/io", ""],
           main_function(),
           ["```"],
@@ -850,7 +852,7 @@ fn snippet_file_tests() -> UnitNode {
         |> should
         |> be_equal(
           Report(
-            ..check.empty_report(),
+            ..empty_report(),
             blocks_checked: 1,
             diff_blocks_checked: 0,
             problems: [],
@@ -896,7 +898,7 @@ fn more_diff_tests() -> UnitNode {
     it("fails a line that is not in the hunk of its header", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(diff_path), [
+        append(diff_file_header(diff_path), [
           "@@ -1,4 +1,4 @@",
           "-not a real line",
         ])
@@ -923,7 +925,7 @@ fn more_diff_tests() -> UnitNode {
     it("fails a hunk header that matches no header of an odd diff", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(odd_diff_path), ["@@ other", "-old line"])
+        append(diff_file_header(odd_diff_path), ["@@ other", "-old line"])
 
       // Act
       let report =
@@ -937,7 +939,7 @@ fn more_diff_tests() -> UnitNode {
     }),
     it("passes a line of a diff with no final newline", fn() {
       // Arrange
-      let body = list.append(diff_file_header(odd_diff_path), ["-old line"])
+      let body = append(diff_file_header(odd_diff_path), ["-old line"])
 
       // Act
       let report =
@@ -948,7 +950,7 @@ fn more_diff_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 0,
           diff_blocks_checked: 1,
           problems: [],
@@ -965,11 +967,11 @@ fn more_diff_tests() -> UnitNode {
       let lines =
         diff_document(
           diff_heading("2.4.1...3.0.0", diff_path),
-          list.append(diff_file_header(diff_path), ["-  case request.stream {"]),
+          append(diff_file_header(diff_path), ["-  case request.stream {"]),
         )
 
       // Act
-      let report = check.check_markdown("doc.md", document(lines), failing_diff)
+      let report = check_markdown("doc.md", document(lines), failing_diff)
 
       // Assert
       report.problems
@@ -981,7 +983,7 @@ fn more_diff_tests() -> UnitNode {
     }),
     it("splits a diff into hunks", fn() {
       // Act
-      let hunks = check.parse_hunks(odd_diff)
+      let hunks = parse_hunks(odd_diff)
 
       // Assert
       hunks
@@ -1013,7 +1015,7 @@ fn describe_tests() -> UnitNode {
         MalformedBadge,
         ForeignLink("https://example.com/a.gleam"),
         MissingFile("test/snippets/missing.gleam"),
-        UnreadableFile(path: unreadable_path, reason: simplifile.Eacces),
+        UnreadableFile(path: unreadable_path, reason: Eacces),
         MalformedLineRange("#L7-9"),
         ReversedLineRange(start: 9, end: 7),
         LineRangePastEnd(end: 11, line_count: 9),
@@ -1028,7 +1030,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = list.map(reasons, check.describe_reason(_, project()))
+      let descriptions = map(reasons, describe_reason(_, project()))
 
       // Assert
       descriptions
@@ -1077,7 +1079,7 @@ fn describe_tests() -> UnitNode {
       ]
 
       // Act
-      let descriptions = list.map(reasons, check.describe_reason(_, project()))
+      let descriptions = map(reasons, describe_reason(_, project()))
 
       // Assert
       descriptions
@@ -1111,8 +1113,7 @@ fn describe_tests() -> UnitNode {
         ]
 
         // Act
-        let descriptions =
-          list.map(reasons, check.describe_reason(_, other_project))
+        let descriptions = map(reasons, describe_reason(_, other_project))
 
         // Assert
         descriptions
@@ -1132,7 +1133,7 @@ fn describe_tests() -> UnitNode {
         GitHubRepository(owner: "TrustBound", name: "dream_snippets")
 
       // Act
-      let url = check.repository_url(repository)
+      let url = repository_url(repository)
 
       // Assert
       url
@@ -1148,9 +1149,9 @@ fn passing_tests() -> UnitNode {
     it("a whole-file block with its module comment", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path), "", "```gleam"],
-          string.split(string.drop_end(snippet_source, 1), "\n"),
+          split(drop_end(snippet_source, 1), "\n"),
           ["```"],
         ])
 
@@ -1162,7 +1163,7 @@ fn passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1173,7 +1174,7 @@ fn passing_tests() -> UnitNode {
     it("a whole-file block that leaves out the module comment", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path), "", "```gleam"],
           ["import gleam/io", "", "pub const answer = 42", ""],
           main_function(),
@@ -1188,7 +1189,7 @@ fn passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1199,7 +1200,7 @@ fn passing_tests() -> UnitNode {
     it("a line-range block", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path <> "#L7-L9"), "", "```gleam"],
           main_function(),
           ["```"],
@@ -1213,7 +1214,7 @@ fn passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1238,7 +1239,7 @@ fn passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1265,14 +1266,14 @@ fn passing_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check.check_gleam_source("src/a.gleam", source, context())
+      let report = check_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1294,14 +1295,14 @@ fn passing_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check.check_gleam_source("src/a.gleam", source, context())
+      let report = check_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1326,14 +1327,14 @@ fn passing_tests() -> UnitNode {
         ])
 
       // Act
-      let report = check.check_gleam_source("src/a.gleam", source, context())
+      let report = check_gleam_source("src/a.gleam", source, context())
 
       // Assert
       report
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1344,7 +1345,7 @@ fn passing_tests() -> UnitNode {
     it("a gleam block inside a ````markdown example", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           ["````markdown", "Some prose.", "", heading(snippet_path <> "#L7-L9")],
           ["", "```gleam"],
           main_function(),
@@ -1359,7 +1360,7 @@ fn passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 1,
           diff_blocks_checked: 0,
           problems: [],
@@ -1385,7 +1386,7 @@ fn passing_tests() -> UnitNode {
       // Assert
       report
       |> should
-      |> be_equal(Report(..check.empty_report(), illustration_blocks: 5))
+      |> be_equal(Report(..empty_report(), illustration_blocks: 5))
       |> or_fail_with("Illustrations in other languages should pass")
     }),
   ])
@@ -1396,7 +1397,7 @@ fn failing_tests() -> UnitNode {
     it("a gleam block with no heading above", fn() {
       // Arrange
       let lines =
-        list.flatten([["Some prose.", "", "```gleam"], main_function(), ["```"]])
+        flatten([["Some prose.", "", "```gleam"], main_function(), ["```"]])
 
       // Act
       let report = check(lines)
@@ -1410,7 +1411,7 @@ fn failing_tests() -> UnitNode {
     it("a heading with two blank lines before the block", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path <> "#L7-L9"), "", "", "```gleam"],
           main_function(),
           ["```"],
@@ -1428,13 +1429,12 @@ fn failing_tests() -> UnitNode {
     it("a badge that is not in the exact format", fn() {
       // Arrange
       let malformed =
-        string.replace(
+        replace(
           heading(snippet_path <> "#L7-L9"),
           "alt=\"Tested snippet\"",
           "alt=\"Tested Snippet\"",
         )
-      let lines =
-        list.flatten([[malformed, "```gleam"], main_function(), ["```"]])
+      let lines = flatten([[malformed, "```gleam"], main_function(), ["```"]])
 
       // Act
       let report = check(lines)
@@ -1450,9 +1450,9 @@ fn failing_tests() -> UnitNode {
       let url =
         "https://github.com/someone/dream/blob/3.0.0/test/snippets/example.gleam"
       let lines =
-        list.flatten([
+        flatten([
           [
-            "### Example <a href=\"" <> url <> check_context.badge_end,
+            "### Example <a href=\"" <> url <> badge_end,
             "```gleam",
           ],
           main_function(),
@@ -1471,9 +1471,8 @@ fn failing_tests() -> UnitNode {
     it("a badge with a tag that is not the gleam.toml version", fn() {
       // Arrange
       let old_tag =
-        string.replace(heading(snippet_path <> "#L7-L9"), "/3.0.0/", "/2.5.0/")
-      let lines =
-        list.flatten([[old_tag, "```gleam"], main_function(), ["```"]])
+        replace(heading(snippet_path <> "#L7-L9"), "/3.0.0/", "/2.5.0/")
+      let lines = flatten([[old_tag, "```gleam"], main_function(), ["```"]])
 
       // Act
       let report = check(lines)
@@ -1489,7 +1488,7 @@ fn failing_tests() -> UnitNode {
     it("a badge that links to a file that does not exist", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading("test/snippets/missing.gleam"), "```gleam"],
           main_function(),
           ["```"],
@@ -1509,7 +1508,7 @@ fn failing_tests() -> UnitNode {
     it("a malformed line range", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path <> "#L7-9"), "```gleam"],
           main_function(),
           ["```"],
@@ -1527,7 +1526,7 @@ fn failing_tests() -> UnitNode {
     it("a reversed line range", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path <> "#L9-L7"), "```gleam"],
           main_function(),
           ["```"],
@@ -1545,7 +1544,7 @@ fn failing_tests() -> UnitNode {
     it("a line range past the end of the file", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path <> "#L7-L11"), "```gleam"],
           main_function(),
           ["```"],
@@ -1623,7 +1622,7 @@ fn failing_tests() -> UnitNode {
     it("a whole-file block that misses the last line", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           [heading(snippet_path), "```gleam"],
           ["import gleam/io", "", "pub const answer = 42", ""],
           ["pub fn main() {", "  io.println(\"hi\")"],
@@ -1648,7 +1647,7 @@ fn failing_tests() -> UnitNode {
     it("a block with the old Tested source line", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           ["## Example", "", "Prose.", "", "```gleam"],
           main_function(),
           ["```", "<sub>🧪 [Tested source](test/snippets/example.gleam)</sub>"],
@@ -1669,7 +1668,7 @@ fn failing_tests() -> UnitNode {
     it("Gleam code in a text illustration", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           ["Prose.", "", "```text illustration"],
           main_function(),
           ["```"],
@@ -1696,13 +1695,13 @@ fn failing_tests() -> UnitNode {
       // Assert
       report.problems
       |> should
-      |> be_equal([Problem("doc.md", 1, check.UnlabelledFence)])
+      |> be_equal([Problem("doc.md", 1, UnlabelledFence)])
       |> or_fail_with("A bare fence should fail at its opening line")
     }),
     it("an untested gleam block inside a ````markdown example", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           ["````markdown", "## Example", "", "```gleam"],
           main_function(),
           ["```", "````"],
@@ -1726,7 +1725,7 @@ fn report_tests() -> UnitNode {
       // Arrange
       let second =
         check(
-          list.flatten([
+          flatten([
             [
               "```text illustration", "use x <- result.try(y)", "```",
               "```gleam",
@@ -1736,15 +1735,15 @@ fn report_tests() -> UnitNode {
           ]),
         )
       let first =
-        check.check_markdown(
+        check_markdown(
           "a.md",
           document(["```gleam", "x", "```", "```gleam", "y", "```"]),
           context(),
         )
-      let problems = list.append(second.problems, first.problems)
+      let problems = append(second.problems, first.problems)
 
       // Act
-      let sorted = check.sort_problems(problems)
+      let sorted = sort_problems(problems)
 
       // Assert
       sorted
@@ -1763,7 +1762,7 @@ fn report_tests() -> UnitNode {
         Problem("docs/a.md", 12, WrongTag(found: "2.5.0", expected: "3.0.0"))
 
       // Act
-      let line = check.describe_problem(problem, project())
+      let line = describe_problem(problem, project())
 
       // Assert
       line
@@ -1790,7 +1789,7 @@ fn report_tests() -> UnitNode {
         )
 
       // Act
-      let line = check.summary(report, 84)
+      let line = summary(report, 84)
 
       // Assert
       line
@@ -1808,7 +1807,7 @@ fn diff_passing_tests() -> UnitNode {
     it("with no hunk header, as a run of lines inside one hunk", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(diff_path), [
+        append(diff_file_header(diff_path), [
           "-  case request.stream {",
           "-    Some(chunks) -> save(chunks)",
           "+  case request.body {",
@@ -1822,7 +1821,7 @@ fn diff_passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 0,
           diff_blocks_checked: 1,
           problems: [],
@@ -1833,7 +1832,7 @@ fn diff_passing_tests() -> UnitNode {
     it("with hunk headers, one per hunk, in order", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(diff_path), [
+        append(diff_file_header(diff_path), [
           "@@ -1,4 +1,4 @@",
           " import gleam/io",
           "-import gleam/option.{None, Some}",
@@ -1850,7 +1849,7 @@ fn diff_passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 0,
           diff_blocks_checked: 1,
           problems: [],
@@ -1863,7 +1862,7 @@ fn diff_passing_tests() -> UnitNode {
     it("with a hunk header that keeps the function name git adds", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(diff_path), [
+        append(diff_file_header(diff_path), [
           "@@ -10,5 +10,5 @@ pub fn upload(",
           " pub fn upload(request) {",
           "-  case request.stream {",
@@ -1877,7 +1876,7 @@ fn diff_passing_tests() -> UnitNode {
       |> should
       |> be_equal(
         Report(
-          ..check.empty_report(),
+          ..empty_report(),
           blocks_checked: 0,
           diff_blocks_checked: 1,
           problems: [],
@@ -1894,7 +1893,7 @@ fn diff_failing_tests() -> UnitNode {
     it("with no heading", fn() {
       // Arrange
       let lines =
-        list.flatten([
+        flatten([
           ["```diff"],
           diff_file_header(diff_path),
           real_lines,
@@ -1913,17 +1912,13 @@ fn diff_failing_tests() -> UnitNode {
     it("with a badge that is not in the exact format", fn() {
       // Arrange
       let heading_line =
-        string.replace(
-          diff_heading("2.4.1...3.0.0", diff_path),
-          "flat-square",
-          "flat",
-        )
+        replace(diff_heading("2.4.1...3.0.0", diff_path), "flat-square", "flat")
 
       // Act
       let report =
         check(diff_document(
           heading_line,
-          list.append(diff_file_header(diff_path), real_lines),
+          append(diff_file_header(diff_path), real_lines),
         ))
 
       // Assert
@@ -1935,20 +1930,20 @@ fn diff_failing_tests() -> UnitNode {
     it("with a link that is not a compare link in this repository", fn() {
       // Arrange
       let heading_line =
-        string.replace(
+        replace(
           diff_heading("2.4.1...3.0.0", diff_path),
           "TrustBound/dream/compare",
           "someone/dream/compare",
         )
       let address =
         "https://github.com/someone/dream/compare/2.4.1...3.0.0#diff-"
-        <> check.path_digest(diff_path)
+        <> path_digest(diff_path)
 
       // Act
       let report =
         check(diff_document(
           heading_line,
-          list.append(diff_file_header(diff_path), real_lines),
+          append(diff_file_header(diff_path), real_lines),
         ))
 
       // Assert
@@ -1965,7 +1960,7 @@ fn diff_failing_tests() -> UnitNode {
       let report =
         check(diff_document(
           heading_line,
-          list.append(diff_file_header(diff_path), real_lines),
+          append(diff_file_header(diff_path), real_lines),
         ))
 
       // Assert
@@ -1984,7 +1979,7 @@ fn diff_failing_tests() -> UnitNode {
       let report =
         check(diff_document(
           heading_line,
-          list.append(diff_file_header(diff_path), real_lines),
+          append(diff_file_header(diff_path), real_lines),
         ))
 
       // Assert
@@ -1996,13 +1991,13 @@ fn diff_failing_tests() -> UnitNode {
     it("with an anchor that is not the digest of its path", fn() {
       // Arrange
       let heading_line = diff_heading("2.4.1...3.0.0", "src/other.gleam")
-      let expected = "#diff-" <> check.path_digest(diff_path)
+      let expected = "#diff-" <> path_digest(diff_path)
 
       // Act
       let report =
         check(diff_document(
           heading_line,
-          list.append(diff_file_header(diff_path), real_lines),
+          append(diff_file_header(diff_path), real_lines),
         ))
 
       // Assert
@@ -2035,7 +2030,7 @@ fn diff_failing_tests() -> UnitNode {
       let report =
         check(diff_document(
           heading_line,
-          list.append(diff_file_header(path), real_lines),
+          append(diff_file_header(path), real_lines),
         ))
 
       // Assert
@@ -2066,7 +2061,7 @@ fn diff_failing_tests() -> UnitNode {
       let report =
         check(diff_document(
           heading_line,
-          list.append(diff_file_header(path), real_lines),
+          append(diff_file_header(path), real_lines),
         ))
 
       // Assert
@@ -2084,7 +2079,7 @@ fn diff_failing_tests() -> UnitNode {
     it("with a line that is not in the real diff", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(diff_path), [
+        append(diff_file_header(diff_path), [
           "-  case request.stream {",
           "-    Some(chunks) -> keep(chunks)",
         ])
@@ -2111,7 +2106,7 @@ fn diff_failing_tests() -> UnitNode {
     it("with lines from two hunks and no header between them", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(diff_path), [
+        append(diff_file_header(diff_path), [
           " import gleam/yielder",
           " pub fn upload(request) {",
         ])
@@ -2138,7 +2133,7 @@ fn diff_failing_tests() -> UnitNode {
     it("with a hunk header that is not in the real diff", fn() {
       // Arrange
       let body =
-        list.append(diff_file_header(diff_path), [
+        append(diff_file_header(diff_path), [
           "@@ -10,6 +10,5 @@",
           "-  case request.stream {",
         ])
@@ -2165,11 +2160,11 @@ fn diff_failing_tests() -> UnitNode {
       let lines =
         diff_document(
           diff_heading("2.4.1...3.0.0", diff_path),
-          list.append(diff_file_header(diff_path), real_lines),
+          append(diff_file_header(diff_path), real_lines),
         )
 
       // Act
-      let report = check.check_markdown("doc.md", document(lines), no_git)
+      let report = check_markdown("doc.md", document(lines), no_git)
 
       // Assert
       report.problems
@@ -2187,7 +2182,7 @@ fn scope_tests() -> UnitNode {
       let path = "releases/release-2.4.1.md"
 
       // Act
-      let version = check.release_notes_version(path)
+      let version = release_notes_version(path)
 
       // Assert
       version
@@ -2204,7 +2199,7 @@ fn scope_tests() -> UnitNode {
 
       // Act
       let checked =
-        list.map(paths, check.is_checked_release_notes(_, Version(3, 0, 0, [])))
+        map(paths, is_checked_release_notes(_, Version(3, 0, 0, [])))
 
       // Assert
       checked
@@ -2221,7 +2216,7 @@ fn scope_tests() -> UnitNode {
 
       // Act
       let checked =
-        list.map(paths, check.is_checked_release_notes(_, Version(3, 0, 0, [])))
+        map(paths, is_checked_release_notes(_, Version(3, 0, 0, [])))
 
       // Assert
       checked
@@ -2234,7 +2229,7 @@ fn scope_tests() -> UnitNode {
       let untested_block = ["```gleam", "x", "```"]
       let text =
         document(
-          list.flatten([
+          flatten([
             ["# Changelog", "", "## [Unreleased]"],
             untested_block,
             ["## [3.0.0] - Unreleased"],
@@ -2247,7 +2242,7 @@ fn scope_tests() -> UnitNode {
         )
 
       // Act
-      let report = check.check_changelog("CHANGELOG.md", text, context())
+      let report = check_changelog("CHANGELOG.md", text, context())
 
       // Assert
       report.problems
@@ -2268,7 +2263,7 @@ fn digest_tests() -> UnitNode {
       let path = "CHANGELOG.md"
 
       // Act
-      let digest = check.path_digest(path)
+      let digest = path_digest(path)
 
       // Assert
       digest

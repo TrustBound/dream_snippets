@@ -39,7 +39,7 @@ The examples use the project of the other guides, `my_app`, here at version `0.2
 
 Run the check from the project root:
 
-### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Run the check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/scripts/check.sh#L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```sh
 gleam run -m dream_snippets
@@ -49,7 +49,7 @@ gleam run -m dream_snippets
 
 The check prints one line for each problem, sorted by file and line, and a summary at the end. It stops with exit status 1 when there's at least one problem. Here it is for a guide whose snippet changed:
 
-### A failed check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_getting_started_step_5_changed.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### A failed check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_getting_started_step_5_changed.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/getting-started.md:5: the code block is not the same as test/snippets/guide_getting_started_greeting.gleam; the first difference is at line 9
@@ -82,7 +82,7 @@ The rest is the reason. Match its first words with the sections below:
 
 ## The heading and the badge
 
-### The heading and badge messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_heading_and_badge.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The heading and badge messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_heading_and_badge.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/getting-started.md:5: this gleam code block has no heading with the tested snippet badge directly above it (one blank line between is allowed)
@@ -96,7 +96,7 @@ docs/guides/getting-started.md:3: the old "🧪 Tested source" line is not used 
 
 ## The badge link
 
-### The badge link messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_badge_link.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The badge link messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_badge_link.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/getting-started.md:5: the badge link https://github.com/someone/my_app/blob/0.2.0/test/snippets/guide_getting_started_greeting.gleam does not point at a file in https://github.com/me/my_app
@@ -112,7 +112,7 @@ docs/guides/getting-started.md:5: cannot read test/snippets/guide_getting_starte
 
 ## The line range
 
-### The line range messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_line_range.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The line range messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_line_range.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/getting-started.md:5: the line anchor #L5:L9 is not #L<n> or #L<start>-L<end>
@@ -126,7 +126,7 @@ docs/guides/getting-started.md:5: the line range ends at line 20, but the file h
 
 ## The code
 
-### The code messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_code.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The code messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_code.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/getting-started.md:5: the code block is not the same as test/snippets/guide_getting_started_greeting.gleam; the first difference is at line 9
@@ -139,7 +139,7 @@ This is the message you'll see most. The block and the file (or the line range o
 
 ## Other fences
 
-### The fence messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_fences.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The fence messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_fences.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/usage.md:4: this line looks like Gleam code in a text illustration code fence; put Gleam code in a gleam block with the tested snippet badge
@@ -155,7 +155,7 @@ docs/guides/usage.md:12: this code fence has no closing fence
 
 Every code block needs a proof. A block of any language other than `gleam`, `diff` and `markdown` is a copy of a file that the tests or CI use, with the same badge as a Gleam snippet:
 
-### The messages of blocks of other languages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_other_blocks.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The messages of blocks of other languages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_other_blocks.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/deploy.md:5: this dockerfile code block has no heading with the tested snippet badge directly above it; link it to the file that it copies, or mark it as an illustration with "```dockerfile illustration"; see https://hexdocs.pm/dream_snippets/guides/tested-code-blocks.html
@@ -175,7 +175,7 @@ In all four, a block that nothing can prove, such as a folder tree or a placehol
 
 Two kinds of blocks are proven with no file. A command block of only `gleam add` and `gleam deps update` lines names packages that `gleam.toml` names. A `toml` block of only `[dependencies]` or `[dev-dependencies]` lines names the package of the project, with the requirement of the release of the document:
 
-### The package and dependency messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_packages.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The package and dependency messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_packages.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 README.md:12: the package gleam_jsn is not my_app and not a key of [dependencies] or [dev-dependencies] in gleam.toml; name only packages that this project uses; see https://hexdocs.pm/dream_snippets/guides/tested-code-blocks.html
@@ -193,7 +193,7 @@ README.md:21: the requirement of my_app is ">= 0.1.0 and < 1.0.0", but the docs 
 
 ## README examples and the guide badge
 
-### The guide badge messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_guide_badge.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The guide badge messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_guide_badge.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 README.md:5: this README example heading has no guide badge after its tested snippet badge; copy the heading from https://hexdocs.pm/dream_snippets/guides/tested-code-blocks.html
@@ -227,7 +227,7 @@ docs/guides/getting-started.md:3: this heading has a guide badge, but only READM
 
 ## Diff blocks
 
-### The diff block messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_diff_blocks.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The diff block messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_diff_blocks.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/upgrading.md:19: this diff block has no heading with the tested diff badge directly above it (one blank line between is allowed)
@@ -258,7 +258,7 @@ docs/guides/upgrading.md:24: this line is not in "git diff 0.1.0 -- src/my_app.g
 
 ## Code at an older release
 
-### The code at an older release messages <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_old_code.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The code at an older release messages <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_old_code.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/upgrading.md:7: the code at an older release badge is not in the exact format, or the tag in its alt text or image is not the tag of its link; copy it from https://hexdocs.pm/dream_snippets/guides/tested-code-blocks.html
@@ -282,7 +282,7 @@ README.md:5: the code at an older release badge is only allowed in the guides un
 
 ## Release notes
 
-### The release notes name message <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_release_notes_name.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The release notes name message <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_release_notes_name.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/notes-0.2.0.md:1: a release notes file must be named "release-<version>.md", for example "release-1.2.0.md"; see "Release notes template" in https://hexdocs.pm/dream_snippets/guides/release-notes-template.html
@@ -294,7 +294,7 @@ This one comes when a `release_notes` setting names a single file with another n
 
 Release notes and a `## [<version>]` changelog section belong to their own release. When that release is older than the version in `gleam.toml`, their blocks are compared with the files at its tag, and their diffs end at its tag. These messages are about them. Here `gleam.toml` says `0.2.0`, and the notes are those of `0.1.0`:
 
-### The messages of the docs of an older release <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_older_release.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The messages of the docs of an older release <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_older_release.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 releases/release-0.1.0.md:11: the badge link uses the tag 0.2.0, but this file must link at the tag 0.1.0 (release notes and changelog sections link at the tag of their own release)
@@ -318,7 +318,7 @@ releases/release-0.3.0.md:11: this block is in the docs of the release 0.3.0, wh
 
 These come before any file is checked, on standard error, with exit status 1 and no summary:
 
-### The errors that stop the check <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/fixing_errors.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The errors that stop the check <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/fixing_errors.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 error: gleam.toml is not valid TOML: found m where value was expected

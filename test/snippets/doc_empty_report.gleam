@@ -2,9 +2,9 @@
 ////
 //// Starts with an empty report.
 
-import dream_snippets/check
+import dream_snippets/check.{empty_report}
 
 pub fn no_problems() -> Int {
   // Returns 0
-  check.empty_report().blocks_checked
+  empty_report().blocks_checked
 }

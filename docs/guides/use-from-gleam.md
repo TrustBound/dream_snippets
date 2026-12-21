@@ -52,20 +52,20 @@ There are four modules. `dream_snippets` checks a whole project and turns the re
 
 `dream_snippets.check_project` does what the command does for the project in a directory. `dream_snippets.output` turns its result into the lines the command prints:
 
-### Check a project and read what the command prints <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_check_project.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Check a project and read what the command prints <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_check_project.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets
+import dream_snippets.{check_project}
 
 pub fn summary_of(directory: String) -> List(String) {
-  let output = dream_snippets.output(dream_snippets.check_project(directory))
+  let output = dream_snippets.output(check_project(directory))
   output.standard_output
 }
 ```
 
 For the example project with one guide, `docs/guides/usage.md`, whose `gleam` block on line 5 has no badge, `summary_of` returns these two lines:
 
-### The lines that summary_of returns <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_use_from_gleam_summary.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The lines that summary_of returns <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_use_from_gleam_summary.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 docs/guides/usage.md:5: this gleam code block has no heading with the tested snippet badge directly above it (one blank line between is allowed)
@@ -80,13 +80,13 @@ If you want a command of your own, for example in a `dev/` module with another n
 
 CI runs the check as its own step, but you'll find a stale block sooner if `gleam test` fails too. This gleeunit test passes when the command would print only its summary line:
 
-### Fail the tests when the docs check fails <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_use_from_gleam_docs_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Fail the tests when the docs check fails <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_use_from_gleam_docs_test.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets
+import dream_snippets.{check_project}
 
 pub fn docs_test() {
-  let output = dream_snippets.output(dream_snippets.check_project("."))
+  let output = dream_snippets.output(check_project("."))
   let assert [_summary] = output.standard_output
 }
 ```
@@ -99,21 +99,23 @@ pub fn docs_test() {
 
 Here's a function that turns each problem into a GitHub Actions annotation. Print its lines in a CI step, and GitHub shows each problem on its line of the pull request:
 
-### Turn problems into GitHub Actions annotations <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_use_from_gleam_annotations.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Turn problems into GitHub Actions annotations <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_use_from_gleam_annotations.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets.{type CheckError}
-import dream_snippets/check.{type Problem, type Project}
-import gleam/int
+import dream_snippets.{type CheckError, check_project}
+import dream_snippets/check.{
+  type Problem, type Project, describe_reason, sort_problems,
+}
+import gleam/int.{to_string}
 import gleam/list
 import gleam/result
 
 /// One `::error` line for each problem of the project in `directory`,
 /// sorted by file and line. GitHub shows each one on the line it names.
 pub fn annotations(directory: String) -> Result(List(String), CheckError) {
-  use checked <- result.map(dream_snippets.check_project(directory))
+  use checked <- result.map(check_project(directory))
   checked.report.problems
-  |> check.sort_problems
+  |> sort_problems
   |> list.map(fn(problem) { annotation(problem, checked.project) })
 }
 
@@ -121,15 +123,15 @@ fn annotation(problem: Problem, project: Project) -> String {
   "::error file="
   <> problem.file
   <> ",line="
-  <> int.to_string(problem.line)
+  <> to_string(problem.line)
   <> "::"
-  <> check.describe_reason(problem.reason, project)
+  <> describe_reason(problem.reason, project)
 }
 ```
 
 For the project of Step 1, it returns:
 
-### The annotations of the project <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_use_from_gleam_annotations.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The annotations of the project <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_use_from_gleam_annotations.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 Ok(["::error file=docs/guides/usage.md,line=5::this gleam code block has no heading with the tested snippet badge directly above it (one blank line between is allowed)"])
@@ -141,14 +143,14 @@ Ok(["::error file=docs/guides/usage.md,line=5::this gleam code block has no head
 
 The checks in `dream_snippets/check` never touch the disk or git. They get everything through a `CheckContext`: the project, the first checked version, a function that reads a snippet file, and three functions for git. That makes them easy to call on text you build in memory, with any files and any history:
 
-### Check one document <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_check_markdown.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Check one document <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_check_markdown.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 import dream_snippets/check.{
-  type Report, CheckContext, GitHubRepository, Project, Version,
+  type Report, CheckContext, GitHubRepository, Project, Version, check_markdown,
 }
-import dream_snippets/git
-import simplifile
+import dream_snippets/git.{GitNotFound}
+import simplifile.{read}
 
 pub fn check_guide(guide: String) -> Report {
   let project =
@@ -166,15 +168,13 @@ pub fn check_guide(guide: String) -> Report {
     CheckContext(
       project:,
       checked_from_version: Version(1, 0, 0, []),
-      read_source: simplifile.read,
-      tag_exists: fn(_tag) { Error(git.GitNotFound) },
-      diff_from_tag: fn(_tag, _path) { Error(git.GitNotFound) },
-      diff_between_tags: fn(_old_tag, _new_tag, _path) {
-        Error(git.GitNotFound)
-      },
-      file_at_tag: fn(_tag, _path) { Error(git.GitNotFound) },
+      read_source: read,
+      tag_exists: fn(_tag) { Error(GitNotFound) },
+      diff_from_tag: fn(_tag, _path) { Error(GitNotFound) },
+      diff_between_tags: fn(_old_tag, _new_tag, _path) { Error(GitNotFound) },
+      file_at_tag: fn(_tag, _path) { Error(GitNotFound) },
     )
-  check.check_markdown("docs/guide.md", guide, context)
+  check_markdown("docs/guide.md", guide, context)
 }
 ```
 
@@ -196,13 +196,13 @@ Each returns a `Report` with the number of Gleam blocks and diff blocks it check
 
 To check one document of a real project with real files and real git, build the context the way `check_project` does. `config.parse` reads the project and the settings from the text of `gleam.toml`:
 
-### Read the settings from the text of a gleam.toml <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/doc_parse_config.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Read the settings from the text of a gleam.toml <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/doc_parse_config.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_snippets/config.{type Config, type ConfigError}
+import dream_snippets/config.{type Config, type ConfigError, parse}
 
 pub fn read_config() -> Result(Config, ConfigError) {
-  config.parse(
+  parse(
     "name = \"my_app\"
 version = \"1.2.0\"
 repository = { type = \"github\", user = \"me\", repo = \"my_app\" }
@@ -216,26 +216,28 @@ checked_from_version = \"1.0.0\"
 
 Then give the context the real files and the real git. `git.tag_exists`, `git.diff_from_tag`, `git.diff_between_tags` and `git.file_at_tag` run git in the directory of a `Git` value, with no shell and with options that fix the output format, so your own git settings can't change what the check sees:
 
-### Build the context of a real project <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/snippets/guide_use_from_gleam_context.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Build the context of a real project <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/snippets/guide_use_from_gleam_context.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 import dream_snippets/check.{type CheckContext, CheckContext}
 import dream_snippets/config.{type Config}
-import dream_snippets/git.{Git}
-import simplifile
+import dream_snippets/git.{
+  Git, diff_between_tags, diff_from_tag, file_at_tag, tag_exists,
+}
+import simplifile.{read}
 
 pub fn context_for(directory: String, configuration: Config) -> CheckContext {
   let repository = Git(program: "git", directory:)
   CheckContext(
     project: configuration.project,
     checked_from_version: configuration.checked_from_version,
-    read_source: fn(path) { simplifile.read(directory <> "/" <> path) },
-    tag_exists: fn(tag) { git.tag_exists(repository, tag) },
-    diff_from_tag: fn(tag, path) { git.diff_from_tag(repository, tag, path) },
+    read_source: fn(path) { read(directory <> "/" <> path) },
+    tag_exists: fn(tag) { tag_exists(repository, tag) },
+    diff_from_tag: fn(tag, path) { diff_from_tag(repository, tag, path) },
     diff_between_tags: fn(old_tag, new_tag, path) {
-      git.diff_between_tags(repository, old_tag, new_tag, path)
+      diff_between_tags(repository, old_tag, new_tag, path)
     },
-    file_at_tag: fn(tag, path) { git.file_at_tag(repository, tag, path) },
+    file_at_tag: fn(tag, path) { file_at_tag(repository, tag, path) },
   )
 }
 ```
@@ -250,7 +252,7 @@ Some problems aren't about a code block: `gleam.toml` can't be used, or a file c
 
 A root that `[tools.dream_snippets]` sets but that doesn't exist, `MissingRoot("docs")`:
 
-### The error of a missing root <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_use_from_gleam_missing_root.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The error of a missing root <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_use_from_gleam_missing_root.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 error: docs is set in [tools.dream_snippets] in gleam.toml, but it does not exist
@@ -258,7 +260,7 @@ error: docs is set in [tools.dream_snippets] in gleam.toml, but it does not exis
 
 A setting the check doesn't know, here `guide` instead of `guides`:
 
-### The error of an unknown setting <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_use_from_gleam_unknown_setting.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The error of an unknown setting <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_use_from_gleam_unknown_setting.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 error: tools.dream_snippets.guide in gleam.toml is not a setting; the settings are markdown, changelog, release_notes, gleam_source, checked_from_version, guides, badge_guide, release_notes_guide, tested_files
@@ -266,7 +268,7 @@ error: tools.dream_snippets.guide in gleam.toml is not a setting; the settings a
 
 For a directory with no `gleam.toml`, `annotations` from [Step 3](#step-3-print-problems-your-own-way) returns an `Error`, and `describe_error` gives:
 
-### The description of a missing gleam.toml <a href="https://github.com/TrustBound/dream_snippets/blob/1.0.0/test/outputs/guide_use_from_gleam_no_toml.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The description of a missing gleam.toml <a href="https://github.com/TrustBound/dream_snippets/blob/2.0.0/test/outputs/guide_use_from_gleam_no_toml.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 Cannot read gleam.toml: No such file or directory
