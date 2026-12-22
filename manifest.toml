@@ -24,5 +24,5 @@ packages = [
 dream_errors = { version = ">= 2.0.0 and < 3.0.0" }
 dream_test = { version = ">= 3.1.0 and < 4.0.0" }
 gleam_stdlib = { version = ">= 1.0.0 and < 2.0.0" }
-simplifile = { version = ">= 2.4.0 and < 3.0.0" }
-tom = { version = ">= 2.0.2 and < 3.0.0" }
+simplifile = { version = ">= 2.0.1 and < 3.0.0" }
+tom = { version = ">= 1.1.0 and < 3.0.0" }

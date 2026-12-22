@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Support `simplifile` from 2.0.1 and `tom` from 1.1.0. See the [tested combinations](COMPATIBILITY.md).
 - Preserve the original typed cause when mapping parser, Git, configuration, document and project failures to Dream Errors 2.
 - Verify the CLI exit path and reading example files from a configured directory.
 - Run the full Dream Standards rules in a separate development project to avoid a dependency cycle.
