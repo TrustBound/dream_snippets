@@ -8,6 +8,8 @@ The library reports the rejected input when it cannot parse a version, path or h
 
 ## What's New
 
+Projects can use `simplifile` from 2.0.1 and `tom` from 1.1.0. Both dependencies still require a version below 3.0.0. The [compatibility report](../COMPATIBILITY.md) lists the versions tested together.
+
 Use `check_error_to_error` for project failures, `config_error_to_error` for settings and `git_error_to_error` for Git failures. In the check module use `reason_to_error` for a document problem. The three parser errors have their own conversions.
 
 The command still reads the path in the badge. Set `tested_files` to include a folder such as `examples/inputs` when a file, command or output block links there. Gleam blocks can link directly to their tested source. Neither form requires moving an example into a particular directory.
