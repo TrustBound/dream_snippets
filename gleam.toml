@@ -29,5 +29,5 @@ tom = ">= 1.1.0 and < 3.0.0"
 dream_test = ">= 3.1.0 and < 4.0.0"
 
 [tools.dream_snippets]
-markdown = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "docs"]
+markdown = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "docs", "COMPATIBILITY_REPORT.md"]
 tested_files = ["test", ".github", "scripts", "Makefile", "gleam.toml"]
