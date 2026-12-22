@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Verify the CLI exit path and reading example files from a configured directory.
 - Run the full Dream Standards rules in a separate development project to avoid a dependency cycle.
 
+### Fixed
+
+- Show runtime and development dependencies in separate sections in the [Rangefinder example](COMPATIBILITY_REPORT.md#recommended-gleamtoml).
+
 ## [1.0.0] - 2026-11-24
 
 ### Added

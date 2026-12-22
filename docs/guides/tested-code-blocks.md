@@ -248,7 +248,7 @@ The check compares the block with the file byte for byte, as it does for a Gleam
 
 ```toml
 [tools.dream_snippets]
-markdown = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "docs"]
+markdown = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "docs", "COMPATIBILITY_REPORT.md"]
 tested_files = ["test", ".github", "scripts", "Makefile", "gleam.toml"]
 ```
 
