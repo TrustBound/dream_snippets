@@ -1,7 +1,5 @@
 # Constraint Matrix Analysis
 
-[Compatibility overview](COMPATIBILITY.md) · [Test runs](COMPATIBILITY_REPORT.md)
-
 ## What Each Package Requires
 
 This table shows the version constraints each package places on shared dependencies.
@@ -16,9 +14,11 @@ This table shows the version constraints each package places on shared dependenc
 
 ## Bottleneck Analysis
 
-Rangefinder attributed the highest lower bounds to the following packages. The table reflects the package versions shown in each row.
+These packages are forcing the highest minimum versions:
 
 - **gleam_stdlib**: Minimum >= 1.0.0 (forced by: dream_errors)
+
+
 
 ## Interpretation
 

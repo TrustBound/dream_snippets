@@ -1,57 +1,184 @@
-# Dependency test runs
+# Dependency Compatibility Analysis Report
 
-Rangefinder tested `dream_snippets` 2.0.0 at [`955df628010d`](https://github.com/TrustBound/dream_snippets/commit/955df628010d382129772867976df08295ea65a3) on 2026-12-22 with Gleam 1.19.2. Each successful trial ran `gleam test` with the pinned versions in its resolved manifest.
+**Project**: `.`
+**Generated**: 2026-12-22
+**Duration**: 4m 49s
 
-Rangefinder 0.1.0 ran 22 test commands. Of these, 14 passed with the requested versions. The table records the test runs in order. A version outside the original range can appear in an exploratory trial. A failure during a build can come from another dependency in the same installation.
+## Summary
 
-## Direct dependencies by trial
+| Metric              | Value                         |
+|---------------------|-------------------------------|
+| Packages analyzed   | 5                             |
+| Full range found    | 5                             |
+| Partial range found | 0                             |
+| No range found      | 0                             |
+| Skipped             | 0                             |
+| Versions tested     | 177                           |
+| Versions skipped    | 0 (below theoretical minimum) |
 
-Each row records all direct Hex versions selected by the resolver. Bold versions were pinned for that trial. The combined minimum uses all pins.
+## Test Configuration
 
-| Trial | Result | dream_errors | gleam_stdlib | simplifile | tom | dream_test |
-|---:|---|---|---|---|---|---|
-| 1 | Passed | **2.0.0** | 1.3.2 | 2.7.0 | 2.1.0 | 3.1.0 |
-| 2 | Failed | **1.0.0** | 1.3.2 | 2.7.0 | 2.1.0 | 3.1.0 |
-| 3 | Passed | 2.0.0 | **1.0.5** | 2.7.0 | 2.1.0 | 3.1.0 |
-| 4 | Passed | 2.0.0 | **1.0.0** | 2.7.0 | 2.1.0 | 3.1.0 |
-| 5 | Passed | 2.0.0 | **1.3.2** | 2.7.0 | 2.1.0 | 3.1.0 |
-| 6 | Passed | 2.0.0 | 1.3.2 | **2.4.0** | 2.1.0 | 3.1.0 |
-| 7 | Failed | 2.0.0 | 1.3.2 | **1.6.0** | 2.1.0 | 3.1.0 |
-| 8 | Passed | 2.0.0 | 1.3.2 | **2.1.0** | 2.1.0 | 3.1.0 |
-| 9 | Failed | 2.0.0 | 1.3.2 | **1.7.0** | 2.1.0 | 3.1.0 |
-| 10 | Timed out | 2.0.0 | 1.3.2 | **2.0.0** | 2.1.0 | 3.1.0 |
-| 11 | Passed | 2.0.0 | 1.3.2 | **2.0.1** | 2.1.0 | 3.1.0 |
-| 12 | Passed | 2.0.0 | 1.3.2 | **2.7.0** | 2.1.0 | 3.1.0 |
-| 13 | Passed | 2.0.0 | 1.3.2 | 2.7.0 | **2.0.2** | 3.1.0 |
-| 14 | Passed | 2.0.0 | 1.3.2 | 2.7.0 | **1.1.1** | 3.1.0 |
-| 15 | Passed | 2.0.0 | 1.3.2 | 2.7.0 | **1.1.0** | 3.1.0 |
-| 16 | Passed | 2.0.0 | 1.3.2 | 2.7.0 | **2.1.0** | 3.1.0 |
-| 17 | Passed | 2.0.0 | 1.3.2 | 2.7.0 | 2.1.0 | **3.1.0** |
-| 18 | Failed | 2.0.0 | 1.3.2 | 2.7.0 | 2.1.0 | **1.0.0** |
-| 19 | Failed | 2.0.0 | 1.3.2 | 2.7.0 | 2.1.0 | **1.2.0** |
-| 20 | Failed | 2.0.0 | 1.3.2 | 2.7.0 | 2.1.0 | **2.1.3** |
-| 21 | Failed | 2.0.0 | 1.3.2 | 2.7.0 | 2.1.0 | **3.0.0** |
-| 22 | Passed | **2.0.0** | **1.0.0** | **2.0.1** | **1.1.0** | **3.1.0** |
+**Test commands**:
+  - `gleam test`
 
-## Requests that did not reach the tests
+**Include dev dependencies**: Yes
+**Excluded packages**: None
+**Resolve only**: No
 
-These attempts give no test result for the requested version. A later successful test, if present, appears in the table above.
+## Combination Test Result: PASSED
 
-- simplifile 0.1.0 — Dependency resolution failed
-- simplifile 1.1.0 — Dependency resolution failed
-- tom 0.1.0 — Dependency resolution failed
-- tom 1.0.1 — Dependency resolution failed
-- dream_test 2.1.1 — Dependency resolution failed
+All discovered minimum versions work together!
 
-## Ranges updated after the measurement
+**Resolved versions at minimums**:
 
-- `simplifile` changed from `>= 2.4.0 and < 3.0.0` to `>= 2.0.1 and < 3.0.0`.
-- `tom` changed from `>= 2.0.2 and < 3.0.0` to `>= 1.1.0 and < 3.0.0`.
+| Package      | Version |
+|--------------|---------|
+| dream_errors | 2.0.0   |
+| dream_test   | 3.1.0   |
+| gleam_stdlib | 1.0.0   |
+| simplifile   | 2.0.1   |
+| tom          | 1.1.0   |
 
-In the trial with `simplifile` 2.0.0, the command test for a missing badge timed out. That result leaves 2.0.0 unverified. The combined minimum trial passed all 452 tests and covered all 1,416 executable lines.
+## Quick Wins
 
-## Reproduction
+These packages can have their minimum version lowered based on testing:
 
-Run `dream_rangefinder` with its standard configuration and `--include-dev-deps` on a clean checkout of the measured commit. Use the pinned versions in the table to reproduce a particular test. The available versions on Hex can change.
+| Package    | Current Min | Discovered Min | Versions Gained |
+|------------|-------------|----------------|-----------------|
+| tom        | 2.0.2       | **1.1.0**      | +9              |
+| simplifile | 2.4.0       | **2.0.1**      | +4              |
 
-[Compatibility overview](COMPATIBILITY.md) · [Constraint matrix](CONSTRAINT_ANALYSIS.md)
+## Recommended gleam.toml
+
+Copy-paste these updated constraints:
+
+```toml
+[dependencies]
+dream_errors = ">= 2.0.0 and < 3.0.0"
+gleam_stdlib = ">= 1.0.0 and < 2.0.0"
+simplifile = ">= 2.0.1 and < 3.0.0"
+tom = ">= 1.1.0 and < 3.0.0"
+dream_test = ">= 3.1.0 and < 4.0.0"
+```
+
+## Bottleneck Analysis
+
+These dependencies have version constraints forced by other packages:
+
+- **gleam_stdlib**: Minimum >= 1.0.0 (forced by: dream_errors)
+
+## Full Compatibility Table
+
+| Package      | Current Constraint   | Lowest | Highest | Available | Tested | Status |
+|--------------|----------------------|--------|---------|-----------|--------|--------|
+| dream_errors | >= 2.0.0 and < 3.0.0 | 2.0.0  | 2.0.0   | 2         | 2      | ✅      |
+| gleam_stdlib | >= 1.0.0 and < 2.0.0 | 1.0.0  | 1.3.2   | 106       | 106    | ✅      |
+| simplifile   | >= 2.4.0 and < 3.0.0 | 2.0.1  | 2.7.0   | 45        | 45     | ✅      |
+| tom          | >= 2.0.2 and < 3.0.0 | 1.1.0  | 2.1.0   | 12        | 12     | ✅      |
+| dream_test   | >= 3.1.0 and < 4.0.0 | 3.1.0  | 3.1.0   | 12        | 12     | ✅      |
+
+## Resolved Dependencies at Boundaries
+
+
+
+What other dependencies resolved to when each package was pinned at its boundaries:
+
+
+
+### dream_errors
+
+**At lowest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+**At highest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+### gleam_stdlib
+
+**At lowest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.0.0
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+**At highest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+### simplifile
+
+**At lowest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.0.1
+  - tom: 2.1.0
+
+**At highest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+### tom
+
+**At lowest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 1.1.0
+
+**At highest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+### dream_test
+
+**At lowest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+**At highest**:
+  - dream_errors: 2.0.0
+  - dream_test: 3.1.0
+  - gleam_stdlib: 1.3.2
+  - simplifile: 2.7.0
+  - tom: 2.1.0
+
+
+
+## Methodology
+
+1. Parse `gleam.toml` to extract dependencies
+2. Fetch available versions for each package from Hex.pm
+3. Build constraint matrix to identify theoretical minimum versions
+4. For each package, use binary search to find:
+   - **Lowest compatible**: Start from theoretical minimum, search upward
+   - **Highest compatible**: Start from newest version, search downward
+5. For each version tested:
+   - Pin the package to that exact version (`== X.Y.Z`)
+   - Open all other packages to `>= 0.0.0`
+   - Run `gleam deps download` to verify resolution
+   - Run configured test commands
+6. Test all discovered minimums together (combination test)
+7. Generate reports
