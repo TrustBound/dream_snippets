@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.0.0] - Unreleased
 
+### Changed
+
+- Run the release checks on main in a separate verification job. The publishing job checks the tag and commit again and records the checksum returned by Hex.
+
 ### Breaking
 
 - Update library imports and parser error matches using the [migration guide](releases/release-2.0.0.md#migration-guide). The command and its configuration remain compatible.
